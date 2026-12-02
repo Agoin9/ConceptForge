@@ -1,15 +1,34 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 
-import Home from '@/pages/Home'
+import { AppLayout } from '@/components/layout/AppLayout'
+import HomePage from '@/pages/Home'
+import NotFoundPage from '@/pages/NotFound'
+import ProjectDetailPage from '@/pages/ProjectDetail'
+import ProjectDocumentsPage from '@/pages/ProjectDocuments'
+import ProjectExperimentsPage from '@/pages/ProjectExperiments'
+import ProjectOverviewPage from '@/pages/ProjectOverview'
+import ProjectQuizzesPage from '@/pages/ProjectQuizzes'
+import ProjectsPage from '@/pages/Projects'
 
 /**
  * 应用路由配置：新页面放在 src/pages/，在此注册路由。
+ * 项目内部的子页面（文档/实验/测验）嵌套在 /projects/:projectId 下。
  */
 export default function App() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/" element={<Home />} />
+        <Route element={<AppLayout />}>
+          <Route index element={<HomePage />} />
+          <Route path="projects" element={<ProjectsPage />} />
+          <Route path="projects/:projectId" element={<ProjectDetailPage />}>
+            <Route index element={<ProjectOverviewPage />} />
+            <Route path="documents" element={<ProjectDocumentsPage />} />
+            <Route path="experiments" element={<ProjectExperimentsPage />} />
+            <Route path="quizzes" element={<ProjectQuizzesPage />} />
+          </Route>
+          <Route path="*" element={<NotFoundPage />} />
+        </Route>
       </Routes>
     </BrowserRouter>
   )

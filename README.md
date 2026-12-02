@@ -15,11 +15,14 @@
 ConceptForge/
 ├── frontend/                      # 前端（React + Vite）
 │   ├── src/
+│   │   ├── api/                   # 后端 API 调用封装（fetch + 统一响应解析）
 │   │   ├── pages/                 # 页面组件（与路由一一对应）
-│   │   ├── components/            # 通用业务组件
-│   │   │   └── ui/                # shadcn/ui 基础组件（CLI 生成）
-│   │   ├── hooks/                 # 自定义 React Hooks
-│   │   ├── lib/                   # shadcn/ui 工具函数（cn 等）
+│   │   ├── components/
+│   │   │   ├── ui/                # 基础 UI 组件（shadcn 风格，可用 CLI 继续添加）
+│   │   │   ├── layout/            # 整体布局（侧边栏 / 顶栏）
+│   │   │   └── common/            # 通用组件（空状态 / 项目卡片 / 新建弹窗等）
+│   │   ├── hooks/                 # 自定义 React Hooks（useTheme / useProjects 等）
+│   │   ├── lib/                   # shadcn/ui 工具函数（cn）
 │   │   ├── utils/                 # 前端通用工具函数
 │   │   ├── types/                 # TypeScript 类型定义
 │   │   ├── assets/                # 图片等静态资源
@@ -109,6 +112,22 @@ npx shadcn@latest add button card dialog ...
 | DELETE | `/api/v1/projects/{project_id}` | 删除项目                                       |
 
 数据库共 10 张表（users、projects、documents、document_sections、concepts、concept_relations、experiments、experiment_specs、quizzes、questions），应用启动时自动建表；完整接口文档见 <http://127.0.0.1:8000/docs>。
+
+## 前端页面（路由）
+
+| 路由                     | 页面     | 说明                                       |
+| ------------------------ | -------- | ------------------------------------------ |
+| `/`                      | 首页     | 统计卡片 + 最近项目                        |
+| `/projects`              | 项目列表 | 项目卡片网格，支持新建项目                 |
+| `/projects/:id`          | 项目详情 | 项目信息 + 概览/文档/实验/测验页签         |
+| `/projects/:id/documents` | 论文文档 | 文档上传与解析（功能开发中，占位空状态）   |
+| `/projects/:id/experiments` | 实验列表 | 交互式实验（功能开发中，占位空状态）       |
+| `/projects/:id/quizzes`  | 学习测验 | 概念测验（功能开发中，占位空状态）         |
+
+- 整体布局：左侧边栏 + 顶部导航栏（面包屑、深浅色切换）+ 内容区
+- 所有数据页面均包含：加载骨架屏、空状态、错误重试状态
+- 深浅色模式：顶栏太阳/月亮按钮切换，持久化到 localStorage，跟随系统初始值
+- 新建项目依赖后端 `users` 表存在 `id=1` 的用户（用户体系接入前的临时约定，见 `src/api/projects.ts`）
 
 ## 开发约定
 
