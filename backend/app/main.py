@@ -13,14 +13,20 @@ from app.api.v1.router import api_router
 from app.config.settings import settings
 from app.models.database import create_db_and_tables
 from app.services.document import recover_interrupted_documents
+from app.services.user import ensure_demo_user
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-    """应用生命周期：准备上传目录、恢复中断任务并初始化数据库表。"""
+    """应用生命周期：准备上传目录、建表、恢复中断任务并播种开发数据。
+
+    注意顺序：必须先建表，再执行依赖表结构的恢复任务（全新数据库首次启动
+    时表尚不存在，先恢复会导致 no such table 崩溃）。
+    """
     Path(settings.UPLOAD_DIR).mkdir(parents=True, exist_ok=True)
-    recover_interrupted_documents()
     create_db_and_tables()
+    recover_interrupted_documents()
+    ensure_demo_user()
     yield
 
 

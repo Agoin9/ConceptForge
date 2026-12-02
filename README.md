@@ -41,6 +41,9 @@ ConceptForge/
 │   │   ├── config/                # 应用配置（pydantic-settings）
 │   │   ├── utils/                 # 后端通用工具
 │   │   └── main.py                # FastAPI 入口（生命周期、CORS、路由挂载）
+│   ├── ues.schema.json            # UES 规范 JSON Schema（由 Pydantic 模型生成）
+│   ├── examples/                  # UES 示例文件
+│   ├── scripts/                   # 工具脚本（生成 Schema / 校验 UES 文件）
 │   ├── requirements.txt
 │   └── .env.example
 ├── .gitignore
@@ -142,6 +145,28 @@ npx shadcn@latest add button card dialog ...
 - 概念提取优先调用 DeepSeek（需配置 `DEEPSEEK_API_KEY`），失败时自动降级为规则提取并在页面提示；所有概念均带原文依据（逐字校验，无法溯源的 AI 结果会被丢弃）与页码
 - 深浅色模式：顶栏太阳/月亮按钮切换，持久化到 localStorage，跟随系统初始值
 - 新建项目依赖后端 `users` 表存在 `id=1` 的用户（用户体系接入前的临时约定，见 `src/api/projects.ts`）
+
+## UES 通用实验描述规范
+
+UES（Universal Experiment Specification）是 ConceptForge 的核心标准，用于完整描述一个交互式实验。
+
+- **JSON Schema**：`backend/ues.schema.json`（由 Pydantic 模型自动生成，单一事实来源）
+- **Pydantic 校验器**：`backend/app/schemas/ues.py`（`UESDocument` / `validate_ues()`）
+- **示例**：`backend/examples/ues_gradient_descent.json`（梯度下降算法实验）
+- **CLI 校验**：
+
+```bash
+cd backend
+.venv\Scripts\python scripts\validate_ues.py examples\ues_gradient_descent.json
+# 修改 Pydantic 模型后重新生成 Schema：
+.venv\Scripts\python scripts\generate_ues_schema.py
+```
+
+支持 5 种实验类型（`algorithm_model` 算法模型 / `math_simulation` 数学模拟 / `data_analysis` 数据分析 / `process_mechanism` 流程机制 / `experiment_plan` 实验方案）。
+
+12 个必需字段：`metadata`（名称/领域/来源论文）、`objective`（目标）、`evidence`（原文引用：内容+页码，至少 1 条）、`inputs`（输入定义）、`parameters`（名称/类型/默认值/范围/说明）、`computation`（计算步骤：输入/输出/逻辑）、`state`（状态变量）、`visualization`（图表类型/数据绑定）、`interactions`（滑块/单步/拖拽/选择/开关/按钮）、`outputs`（输出定义）、`assumptions`（简化假设）、`tests`（验证用例）。
+
+校验规则：多余字段拒绝；各分节 ID 唯一；enum 参数必须带 options；min ≤ max；交互 target 必须引用已定义的参数/状态/输入。
 
 ## 开发约定
 
