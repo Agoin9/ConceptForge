@@ -84,6 +84,14 @@ export function useExperimentRunner(experimentId: number) {
     }
   }, [experimentId])
 
+  /** 加载历史配置（一次更新全部参数并自动重跑） */
+  const applyConfig = useCallback(
+    (params: Record<string, unknown>) => {
+      void send('update_params', params)
+    },
+    [send],
+  )
+
   return {
     experiment,
     ues: experiment?.spec ?? null,
@@ -98,6 +106,7 @@ export function useExperimentRunner(experimentId: number) {
     pause: () => send('pause'),
     reset: () => send('reset'),
     updateParam,
+    applyConfig,
     save,
   }
 }

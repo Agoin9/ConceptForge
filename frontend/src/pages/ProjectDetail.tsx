@@ -4,6 +4,7 @@ import {
   GraduationCap,
   LayoutDashboard,
   Network,
+  Presentation,
   type LucideIcon,
 } from 'lucide-react'
 import { NavLink, Outlet, useParams } from 'react-router-dom'
@@ -22,6 +23,7 @@ const tabs: { to: string; label: string; icon: LucideIcon; end?: boolean }[] = [
   { to: 'knowledge', label: '知识图谱', icon: Network },
   { to: 'experiments', label: '实验', icon: FlaskConical },
   { to: 'quizzes', label: '测验', icon: GraduationCap },
+  { to: 'present', label: '讲解', icon: Presentation },
 ]
 
 /** 项目页签（相对路由，在项目各子页面间切换）。 */

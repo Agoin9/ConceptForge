@@ -12,10 +12,14 @@ from app.models.experiment_generation import ExperimentGeneration
 from app.models.experiment_verification import ExperimentVerification
 from app.models.project import Project
 from app.schemas.experiment import (
+    ExperimentCompareRequest,
+    ExperimentCompareResult,
     ExperimentConfirmRequest,
     ExperimentDetail,
     ExperimentGenerationRead,
     ExperimentRead,
+    ExperimentRunCreate,
+    ExperimentRunRead,
     ExperimentVerificationRead,
     RunCommand,
     RunResult,
@@ -237,3 +241,89 @@ def get_verification(experiment_id: int, db: Session = Depends(get_db)) -> Any:
     if db.get(Experiment, experiment_id) is None:
         raise HTTPException(status_code=404, detail="实验不存在")
     return success(experiment_service.get_latest_verification(db, experiment_id))
+
+
+# ---- 运行记录与对比 ----
+
+@router.post(
+    "/experiments/{experiment_id}/runs",
+    response_model=ApiResponse[ExperimentRunRead],
+    summary="保存当前运行记录（从引擎会话抓取参数与结果）",
+)
+def save_run(
+    experiment_id: int, payload: ExperimentRunCreate, db: Session = Depends(get_db)
+) -> Any:
+    if db.get(Experiment, experiment_id) is None:
+        raise HTTPException(status_code=404, detail="实验不存在")
+    ues = _load_ues(db, experiment_id)
+    session = engine.get_session(experiment_id, ues)
+    current = session._result()
+    run = experiment_service.create_run(
+        db,
+        experiment_id,
+        payload.note,
+        params=current["params"],
+        result={
+            "status": current["status"],
+            "iteration": current["iteration"],
+            "converged": current["converged"],
+            "state": current["state"],
+            "loss_exploded": current["loss_exploded"],
+            "error": current["error"],
+        },
+    )
+    return success(run)
+
+
+@router.get(
+    "/experiments/{experiment_id}/runs",
+    response_model=ApiResponse[list[ExperimentRunRead]],
+    summary="实验的历史运行记录",
+)
+def list_runs(experiment_id: int, db: Session = Depends(get_db)) -> Any:
+    if db.get(Experiment, experiment_id) is None:
+        raise HTTPException(status_code=404, detail="实验不存在")
+    return success(experiment_service.list_runs(db, experiment_id))
+
+
+@router.get(
+    "/experiments/runs/{run_id}",
+    response_model=ApiResponse[ExperimentRunRead],
+    summary="运行记录详情（用于加载历史配置）",
+)
+def get_run(run_id: int, db: Session = Depends(get_db)) -> Any:
+    try:
+        run = experiment_service.get_run_or_404(db, run_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return success(run)
+
+
+@router.delete(
+    "/experiments/runs/{run_id}",
+    response_model=ApiResponse[None],
+    summary="删除运行记录",
+)
+def delete_run(run_id: int, db: Session = Depends(get_db)) -> Any:
+    try:
+        run = experiment_service.get_run_or_404(db, run_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    experiment_service.delete_run(db, run)
+    return success(None)
+
+
+@router.post(
+    "/experiments/compare",
+    response_model=ApiResponse[ExperimentCompareResult],
+    summary="双实验对比（参数差异 + 结果差异）",
+)
+def compare_experiments(
+    payload: ExperimentCompareRequest, db: Session = Depends(get_db)
+) -> Any:
+    try:
+        run_a = experiment_service.get_run_or_404(db, payload.run_id_a)
+        run_b = experiment_service.get_run_or_404(db, payload.run_id_b)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return success(experiment_service.compare_runs(db, run_a, run_b))

@@ -1,7 +1,9 @@
 import { request } from './client'
 import type {
   AnalysisRun,
+  CompareResult,
   ExperimentDetail,
+  ExperimentRun,
   ExperimentSummary,
   GenerationRun,
   RunResult,
@@ -79,4 +81,37 @@ export function saveExperiment(experimentId: number): Promise<ExperimentDetail> 
 /** 最新验证报告 */
 export function getVerification(experimentId: number): Promise<VerificationRun | null> {
   return request<VerificationRun | null>(`/v1/experiments/${experimentId}/verification`)
+}
+
+// ===== 运行记录与对比 =====
+
+/** 保存当前运行记录（服务端从引擎会话抓取参数与结果） */
+export function saveRun(experimentId: number, note: string): Promise<ExperimentRun> {
+  return request<ExperimentRun>(`/v1/experiments/${experimentId}/runs`, {
+    method: 'POST',
+    body: JSON.stringify({ note }),
+  })
+}
+
+/** 实验历史运行记录 */
+export function listRuns(experimentId: number): Promise<ExperimentRun[]> {
+  return request<ExperimentRun[]>(`/v1/experiments/${experimentId}/runs`)
+}
+
+/** 运行记录详情（加载历史配置用） */
+export function getRun(runId: number): Promise<ExperimentRun> {
+  return request<ExperimentRun>(`/v1/experiments/runs/${runId}`)
+}
+
+/** 删除运行记录 */
+export function deleteRun(runId: number): Promise<null> {
+  return request<null>(`/v1/experiments/runs/${runId}`, { method: 'DELETE' })
+}
+
+/** 双实验对比 */
+export function compareRuns(runIdA: number, runIdB: number): Promise<CompareResult> {
+  return request<CompareResult>('/v1/experiments/compare', {
+    method: 'POST',
+    body: JSON.stringify({ run_id_a: runIdA, run_id_b: runIdB }),
+  })
 }

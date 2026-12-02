@@ -9,6 +9,7 @@ from app.models.database import SessionLocal
 from app.models.document import Document
 from app.models.experiment import Experiment
 from app.models.experiment_generation import ExperimentGeneration
+from app.models.experiment_run import ExperimentRun
 from app.models.experiment_spec import ExperimentSpec
 from app.models.experiment_verification import ExperimentVerification
 from app.services.concept_extractor import select_sections
@@ -174,6 +175,78 @@ def run_verification_in_background(verification_id: int) -> None:
             db.commit()
     finally:
         db.close()
+
+
+def create_run(
+    db: Session, experiment_id: int, note: str, params: dict, result: dict
+) -> ExperimentRun:
+    run = ExperimentRun(
+        experiment_id=experiment_id, note=note, params=params, result=result
+    )
+    db.add(run)
+    db.commit()
+    db.refresh(run)
+    return run
+
+
+def list_runs(db: Session, experiment_id: int) -> list[ExperimentRun]:
+    return list(
+        db.scalars(
+            select(ExperimentRun)
+            .where(ExperimentRun.experiment_id == experiment_id)
+            .order_by(ExperimentRun.created_at.desc(), ExperimentRun.id.desc())
+        ).all()
+    )
+
+
+def get_run_or_404(db: Session, run_id: int) -> ExperimentRun:
+    run = db.get(ExperimentRun, run_id)
+    if run is None:
+        raise ValueError("运行记录不存在")
+    return run
+
+
+def delete_run(db: Session, run: ExperimentRun) -> None:
+    db.delete(run)
+    db.commit()
+
+
+def _diff(a: dict, b: dict) -> list[dict]:
+    keys = sorted(set(a) | set(b))
+    result = []
+    for key in keys:
+        if a.get(key) != b.get(key):
+            result.append({"key": key, "value_a": a.get(key), "value_b": b.get(key)})
+    return result
+
+
+def compare_runs(db: Session, run_a: ExperimentRun, run_b: ExperimentRun) -> dict:
+    """对比两次运行：参数差异、结果（状态变量）差异、指标差异。"""
+    params_diff = _diff(run_a.params, run_b.params)
+    state_a = (run_a.result or {}).get("state") or {}
+    state_b = (run_b.result or {}).get("state") or {}
+    result_diff = _diff(state_a, state_b)
+    metrics_diff = _diff(
+        {
+            "iteration": (run_a.result or {}).get("iteration"),
+            "converged": (run_a.result or {}).get("converged"),
+            "loss_exploded": (run_a.result or {}).get("loss_exploded"),
+            "status": (run_a.result or {}).get("status"),
+        },
+        {
+            "iteration": (run_b.result or {}).get("iteration"),
+            "converged": (run_b.result or {}).get("converged"),
+            "loss_exploded": (run_b.result or {}).get("loss_exploded"),
+            "status": (run_b.result or {}).get("status"),
+        },
+    )
+    return {
+        "run_a": run_a,
+        "run_b": run_b,
+        "params_diff": params_diff,
+        "result_diff": result_diff,
+        "metrics_diff": metrics_diff,
+    }
 
 
 def save_current_params(

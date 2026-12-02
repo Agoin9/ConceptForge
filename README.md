@@ -135,6 +135,19 @@ npx shadcn@latest add button card dialog ...
 | GET    | `/api/v1/experiments/{experiment_id}/state` | 当前执行状态 |
 | POST   | `/api/v1/experiments/{experiment_id}/save` | 保存当前参数为新配置版本 |
 | GET    | `/api/v1/experiments/{experiment_id}/verification` | 验证报告（L1-L4 真实性等级、问题点、建议） |
+| POST   | `/api/v1/experiments/{experiment_id}/runs` | 保存运行记录（备注 + 参数配置 + 结果） |
+| GET    | `/api/v1/experiments/{experiment_id}/runs` | 历史运行记录列表 |
+| GET    | `/api/v1/experiments/runs/{run_id}` | 运行记录详情（加载历史配置） |
+| DELETE | `/api/v1/experiments/runs/{run_id}` | 删除运行记录 |
+| POST   | `/api/v1/experiments/compare` | 双实验对比（参数差异 + 结果差异 + 指标差异） |
+| POST   | `/api/v1/projects/{project_id}/quizzes/generate` | 生成测验（五题型，后台） |
+| GET    | `/api/v1/projects/{project_id}/quizzes` | 测验列表 |
+| GET    | `/api/v1/projects/{project_id}/quizzes/{quiz_id}` | 测验详情（含题目） |
+| POST   | `/api/v1/projects/{project_id}/quizzes/{quiz_id}/submit` | 提交答案并评分（错因诊断） |
+| GET    | `/api/v1/projects/{project_id}/quizzes/progress` | 学习进度统计（掌握度/易错点/待复习） |
+| POST   | `/api/v1/projects/{project_id}/presentations/generate` | 生成组会讲解脚本（八段式 + 讨论问题） |
+| GET    | `/api/v1/projects/{project_id}/presentations` | 最新讲解脚本（轮询） |
+| GET    | `/api/v1/projects/{project_id}/presentations/export` | 导出讲解脚本为 Markdown |
 
 数据库共 10 张表（users、projects、documents、document_sections、concepts、concept_relations、experiments、experiment_specs、quizzes、questions），应用启动时自动建表；完整接口文档见 <http://127.0.0.1:8000/docs>。
 

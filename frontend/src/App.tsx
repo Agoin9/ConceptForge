@@ -9,8 +9,11 @@ import ExperimentRunnerPage from '@/pages/ExperimentRunner'
 import ProjectExperimentsPage from '@/pages/ProjectExperiments'
 import ProjectKnowledgePage from '@/pages/ProjectKnowledge'
 import ProjectOverviewPage from '@/pages/ProjectOverview'
+import ProjectPresentationPage from '@/pages/ProjectPresentation'
 import ProjectQuizzesPage from '@/pages/ProjectQuizzes'
 import ProjectsPage from '@/pages/Projects'
+import QuizProgressPage from '@/pages/QuizProgress'
+import QuizTakePage from '@/pages/QuizTake'
 
 /**
  * 应用路由配置：新页面放在 src/pages/，在此注册路由。
@@ -30,6 +33,9 @@ export default function App() {
             <Route path="experiments/:experimentId" element={<ExperimentRunnerPage />} />
             <Route path="knowledge" element={<ProjectKnowledgePage />} />
             <Route path="quizzes" element={<ProjectQuizzesPage />} />
+            <Route path="quizzes/progress" element={<QuizProgressPage />} />
+            <Route path="quizzes/:quizId" element={<QuizTakePage />} />
+            <Route path="present" element={<ProjectPresentationPage />} />
           </Route>
           <Route path="*" element={<NotFoundPage />} />
         </Route>

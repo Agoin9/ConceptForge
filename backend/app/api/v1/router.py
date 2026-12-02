@@ -6,7 +6,15 @@ concepts.py、analyses.py），并在下方统一注册。
 
 from fastapi import APIRouter
 
-from app.api.v1 import analyses, concepts, documents, experiments, projects
+from app.api.v1 import (
+    analyses,
+    concepts,
+    documents,
+    experiments,
+    presentations,
+    projects,
+    quizzes,
+)
 
 api_router = APIRouter()
 
@@ -17,3 +25,5 @@ api_router.include_router(concepts.router)
 api_router.include_router(analyses.router)
 api_router.include_router(experiments.documents_experiments_router)
 api_router.include_router(experiments.router)
+api_router.include_router(quizzes.router)
+api_router.include_router(presentations.router)

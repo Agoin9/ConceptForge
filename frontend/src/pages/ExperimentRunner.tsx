@@ -1,5 +1,6 @@
 import {
   ArrowLeft,
+  BookmarkPlus,
   Loader2,
   Pause,
   Play,
@@ -7,8 +8,10 @@ import {
   StepForward,
   RotateCcw,
 } from 'lucide-react'
+import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 
+import { saveRun } from '@/api/experiments'
 import { ErrorState } from '@/components/common/ErrorState'
 import { EmptyState } from '@/components/common/EmptyState'
 import { ChartArea } from '@/components/experiments/ChartArea'
@@ -16,7 +19,10 @@ import { ExplanationPanel } from '@/components/experiments/ExplanationPanel'
 import { LevelBadge } from '@/components/experiments/LevelBadge'
 import { ParamControls } from '@/components/experiments/ParamControls'
 import { ResultsPanel } from '@/components/experiments/ResultsPanel'
+import { RunHistory } from '@/components/experiments/RunHistory'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Modal } from '@/components/ui/modal'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useExperimentRunner } from '@/hooks/useExperimentRunner'
 
@@ -30,6 +36,27 @@ export default function ExperimentRunnerPage() {
   const runner = useExperimentRunner(Number.isInteger(id) && id > 0 ? id : 0)
 
   const { experiment, ues, result, verification, loading, busy, error, refresh } = runner
+
+  const [noteOpen, setNoteOpen] = useState(false)
+  const [note, setNote] = useState('')
+  const [savingRun, setSavingRun] = useState(false)
+  const [runRefreshKey, setRunRefreshKey] = useState(0)
+  const [errorLocal, setErrorLocal] = useState<string | null>(null)
+
+  const handleSaveRun = async () => {
+    setSavingRun(true)
+    setErrorLocal(null)
+    try {
+      await saveRun(id, note.trim())
+      setNoteOpen(false)
+      setNote('')
+      setRunRefreshKey((n) => n + 1)
+    } catch (err) {
+      setErrorLocal(err instanceof Error ? err.message : '保存失败')
+    } finally {
+      setSavingRun(false)
+    }
+  }
 
   if (loading) {
     return (
@@ -109,10 +136,45 @@ export default function ExperimentRunnerPage() {
           </Button>
           <Button size="sm" variant="outline" onClick={() => void runner.save()} disabled={busy}>
             <Save className="h-4 w-4" />
-            保存
+            保存配置
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => setNoteOpen(true)} disabled={busy}>
+            <BookmarkPlus className="h-4 w-4" />
+            保存实验
           </Button>
         </div>
       </div>
+
+      <Modal
+        open={noteOpen}
+        onClose={() => setNoteOpen(false)}
+        title="保存实验记录"
+        description="记录当前参数配置与运行结果，便于后续对比"
+      >
+        <div className="space-y-4">
+          <Input
+            value={note}
+            onChange={(event) => setNote(event.target.value)}
+            placeholder="备注（例如：lr=0.1 收敛曲线平滑）"
+            maxLength={500}
+            autoFocus
+          />
+          {errorLocal && (
+            <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
+              {errorLocal}
+            </p>
+          )}
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setNoteOpen(false)}>
+              取消
+            </Button>
+            <Button onClick={() => void handleSaveRun()} disabled={savingRun}>
+              {savingRun && <Loader2 className="h-4 w-4 animate-spin" />}
+              保存
+            </Button>
+          </div>
+        </div>
+      </Modal>
 
       {error && (
         <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>
@@ -153,6 +215,13 @@ export default function ExperimentRunnerPage() {
       <div className="rounded-xl border bg-card">
         <ResultsPanel ues={ues} result={result} verificationLevel={level} />
       </div>
+
+      {/* 历史记录与对比 */}
+      <RunHistory
+        experimentId={experiment.id}
+        onLoadConfig={runner.applyConfig}
+        refreshKey={runRefreshKey}
+      />
     </div>
   )
 }

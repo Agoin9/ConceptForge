@@ -14,11 +14,14 @@ from app.models.document_section import DocumentSection
 from app.models.experiment import Experiment
 from app.models.experiment_analysis import ExperimentAnalysis
 from app.models.experiment_generation import ExperimentGeneration
+from app.models.experiment_run import ExperimentRun
 from app.models.experiment_spec import ExperimentSpec
 from app.models.experiment_verification import ExperimentVerification
+from app.models.presentation import Presentation
 from app.models.project import Project
 from app.models.question import Question
 from app.models.quiz import Quiz
+from app.models.quiz_submission import QuizSubmission
 from app.models.user import User
 
 __all__ = [
@@ -31,11 +34,14 @@ __all__ = [
     "Experiment",
     "ExperimentAnalysis",
     "ExperimentGeneration",
+    "ExperimentRun",
     "ExperimentSpec",
     "ExperimentVerification",
+    "Presentation",
     "Project",
     "Question",
     "Quiz",
+    "QuizSubmission",
     "SessionLocal",
     "User",
     "create_db_and_tables",

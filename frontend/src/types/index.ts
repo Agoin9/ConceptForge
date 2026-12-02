@@ -261,3 +261,138 @@ export interface FeasibilityReport {
   questions_for_user: string[]
   evidence: { quote: string; page_num: number; source?: string | null }[]
 }
+
+// ===== 实验运行记录与对比 =====
+
+export interface ExperimentRun {
+  id: number
+  experiment_id: number
+  note: string
+  params: Record<string, unknown>
+  result: {
+    status: string
+    iteration: number
+    converged: boolean
+    state: Record<string, unknown>
+    loss_exploded: boolean
+    error: string | null
+  }
+  created_at: string
+}
+
+export interface DiffItem {
+  key: string
+  value_a: unknown
+  value_b: unknown
+}
+
+export interface CompareResult {
+  run_a: ExperimentRun
+  run_b: ExperimentRun
+  params_diff: DiffItem[]
+  result_diff: DiffItem[]
+  metrics_diff: DiffItem[]
+}
+
+// ===== 学习评测 =====
+
+export interface QuizSummary {
+  id: number
+  project_id: number
+  title: string
+  status: ExtractionStatus
+  method: 'deepseek' | 'fallback'
+  error_message: string | null
+  question_count: number
+  created_at: string
+}
+
+export interface QuizQuestion {
+  id: number
+  quiz_id: number
+  concept_id: number | null
+  concept_name: string | null
+  experiment_id: number | null
+  content: string
+  question_type: 'single_choice' | 'multiple_choice' | 'true_false' | 'fill_blank' | 'param_prediction'
+  options: string[] | null
+  answer: string
+  explanation: string | null
+  source_quote: string | null
+  page_num: number | null
+}
+
+export interface QuizDetail extends QuizSummary {
+  questions: QuizQuestion[]
+}
+
+export interface WrongDiagnosis {
+  question_id: number
+  error_type: string
+  error_type_label: string
+  concept_name: string | null
+  recommended_experiment_id: number | null
+  recommendation: string | null
+}
+
+export interface QuestionResult {
+  question_id: number
+  correct: boolean
+  user_answer: unknown
+  standard_answer: string
+  explanation: string | null
+  diagnosis: WrongDiagnosis | null
+}
+
+export interface QuizSubmitResult {
+  submission_id: number
+  quiz_id: number
+  score: number
+  correct_count: number
+  total: number
+  questions: QuestionResult[]
+  diagnoses: WrongDiagnosis[]
+}
+
+export interface KnowledgePointStat {
+  concept_name: string
+  concept_type: string | null
+  attempts: number
+  correct: number
+  mastery: number
+}
+
+export interface QuizProgress {
+  points: KnowledgePointStat[]
+  error_types: { error_type: string; label: string; count: number }[]
+  weak_points: KnowledgePointStat[]
+  to_review: KnowledgePointStat[]
+  total_attempts: number
+  average_score: number
+}
+
+// ===== 组会讲解 =====
+
+export interface PresentationSection {
+  id: string
+  title: string
+  content: string
+  evidence: { quote: string; page_num: number | null; source: string | null }[]
+  experiment_id: number | null
+}
+
+export interface PresentationScript {
+  title: string
+  sections: PresentationSection[]
+  discussion: { question: string; category: string | null }[]
+}
+
+export interface PresentationRun {
+  id: number
+  project_id: number
+  status: ExtractionStatus
+  method: 'deepseek' | 'fallback'
+  script: PresentationScript | null
+  error_message: string | null
+  created_at: string
+}

@@ -83,3 +83,47 @@ class RunResult(BaseModel):
     log: list[str] = Field(default_factory=list)
     loss_exploded: bool = False
     error: str | None = None
+
+
+class ExperimentRunCreate(BaseModel):
+    """保存运行记录请求。"""
+
+    note: str = Field(default="", max_length=500, description="备注")
+
+
+class ExperimentRunRead(BaseModel):
+    """运行记录响应。"""
+
+    id: int
+    experiment_id: int
+    note: str
+    params: dict[str, Any] = Field(default_factory=dict)
+    result: dict[str, Any] = Field(default_factory=dict)
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class ExperimentCompareRequest(BaseModel):
+    """实验对比请求：两个运行记录 ID。"""
+
+    run_id_a: int = Field(..., gt=0)
+    run_id_b: int = Field(..., gt=0)
+
+
+class DiffItem(BaseModel):
+    """单个字段差异。"""
+
+    key: str
+    value_a: Any = None
+    value_b: Any = None
+
+
+class ExperimentCompareResult(BaseModel):
+    """对比结果：参数差异 + 结果差异（仅含不同的字段）。"""
+
+    run_a: ExperimentRunRead
+    run_b: ExperimentRunRead
+    params_diff: list[DiffItem] = Field(default_factory=list)
+    result_diff: list[DiffItem] = Field(default_factory=list)
+    metrics_diff: list[DiffItem] = Field(default_factory=list)
