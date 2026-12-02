@@ -154,7 +154,19 @@ class ComputationStep(BaseModel):
         default_factory=list, description="输入变量（引用参数/输入/状态/前序步骤输出）"
     )
     outputs: list[str] = Field(default_factory=list, description="输出变量")
-    logic: str = Field(..., min_length=1, max_length=5000, description="计算逻辑（公式或伪代码）")
+    logic: str = Field(
+        ...,
+        min_length=1,
+        max_length=5000,
+        description=(
+            "计算逻辑：受限 Python 语法（沙箱执行）。支持：算术（幂用 **）、比较、布尔、"
+            "赋值、if/elif/else、while/for（有步数上限）；可用函数：abs/min/max/round/pow/"
+            "sqrt/exp/log/log10/sin/cos/tan/floor/ceil/len/range/sum/mean/linspace/append/"
+            "random/uniform 与常量 pi/e；禁止属性访问、import、try/def/lambda、文件与网络。"
+            "迭代约定：state 放 iteration=0、converged=False；每轮顺序执行全部步骤；"
+            "converged=True 表示收敛；参数 max_iterations 控制最大轮数"
+        ),
+    )
     description: str | None = Field(default=None, max_length=1000, description="说明")
 
 

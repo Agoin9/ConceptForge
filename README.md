@@ -126,6 +126,15 @@ npx shadcn@latest add button card dialog ...
 | GET    | `/api/v1/projects/{project_id}/concepts/relations` | 概念关系列表（含两端名称）          |
 | POST   | `/api/v1/documents/{document_id}/analysis` | 触发实验类型识别与可生成性分析（后台，DeepSeek 失败自动降级） |
 | GET    | `/api/v1/documents/{document_id}/analysis` | 最新分析报告（评分、缺失参数、简化标注） |
+| POST   | `/api/v1/documents/{document_id}/experiments/generate` | 触发实验自动生成（方案设计 → UES → Schema 校验） |
+| GET    | `/api/v1/documents/{document_id}/experiments/generation` | 最新生成任务（设计稿 + UES 草稿） |
+| POST   | `/api/v1/documents/{document_id}/experiments/confirm` | 确认创建实验（UES 校验，自动触发验证） |
+| GET    | `/api/v1/projects/{project_id}/experiments` | 项目实验列表 |
+| GET    | `/api/v1/experiments/{experiment_id}` | 实验详情（UES 配置 + 验证等级） |
+| POST   | `/api/v1/experiments/{experiment_id}/run` | 执行引擎指令（step/run/pause/reset/update_params） |
+| GET    | `/api/v1/experiments/{experiment_id}/state` | 当前执行状态 |
+| POST   | `/api/v1/experiments/{experiment_id}/save` | 保存当前参数为新配置版本 |
+| GET    | `/api/v1/experiments/{experiment_id}/verification` | 验证报告（L1-L4 真实性等级、问题点、建议） |
 
 数据库共 10 张表（users、projects、documents、document_sections、concepts、concept_relations、experiments、experiment_specs、quizzes、questions），应用启动时自动建表；完整接口文档见 <http://127.0.0.1:8000/docs>。
 
@@ -170,6 +179,10 @@ cd backend
 12 个必需字段：`metadata`（名称/领域/来源论文）、`objective`（目标）、`evidence`（原文引用：内容+页码，至少 1 条）、`inputs`（输入定义）、`parameters`（名称/类型/默认值/范围/说明）、`computation`（计算步骤：输入/输出/逻辑）、`state`（状态变量）、`visualization`（图表类型/数据绑定）、`interactions`（滑块/单步/拖拽/选择/开关/按钮）、`outputs`（输出定义）、`assumptions`（简化假设）、`tests`（验证用例）。
 
 校验规则：多余字段拒绝；各分节 ID 唯一；enum 参数必须带 options；min ≤ max；交互 target 必须引用已定义的参数/状态/输入。
+
+**计算执行引擎**：`computation.logic` 使用受限 Python 语法（AST 白名单沙箱：算术（幂用 `**`）、比较、赋值、if/while；白名单函数 abs/min/max/round/pow/sqrt/exp/log/sin/cos/tan/floor/ceil/len/range/sum/mean/linspace/append/random/uniform/pi/e；列表追加用 `append(seq, item)`；禁止属性访问/import/def/lambda/try/文件/网络）。执行在子进程中进行，10 秒超时 + 步数预算防死循环。迭代约定：state 放 `iteration=0`、`converged=False`，每轮顺序执行全部步骤，`converged=True` 表示收敛，参数 `max_iterations` 控制最大轮数；引擎额外提供派生指标 `loss_exploded`。
+
+**验证中心**（实验创建后自动运行）：配置校验（绑定引用/沙箱语法）、计算验证（实际执行 tests 用例，支持 `变量_lt/_gt/_lte/_gte/_eq/_approx` 断言）、交互验证（单步/重置/参数更新）、原文一致性（计算逻辑溯源、AI 假设标记），按实际执行结果评定真实性等级：L1 原理可视化 / L2 可执行模拟 / L3 方法实现验证 / L4 论文结果复现。
 
 ## 开发约定
 

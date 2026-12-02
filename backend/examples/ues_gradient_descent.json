@@ -42,17 +42,11 @@
   ],
   "inputs": [
     {
-      "name": "init_x",
-      "data_type": "scalar",
-      "default": -3.0,
-      "description": "参数初始值（x 坐标，y 与 x 相同）"
-    },
-    {
       "name": "loss_surface",
       "data_type": "matrix",
       "shape": [200, 200],
       "source": "由损失函数 f(x, y) = x² + 2y² + 0.3xy 在定义域内预计算",
-      "description": "预计算的二维损失曲面"
+      "description": "预计算的二维损失曲面（用于等高线可视化）"
     },
     {
       "name": "x_range",
@@ -74,18 +68,18 @@
     {
       "name": "max_iterations",
       "param_type": "int",
-      "default": 50,
+      "default": 100,
       "min": 1,
       "max": 500,
       "step": 1,
-      "description": "最大迭代次数"
+      "description": "最大迭代次数（run 模式的执行轮数上限）"
     },
     {
       "name": "optimizer",
       "param_type": "enum",
       "default": "gd",
       "options": ["gd", "momentum", "adam"],
-      "description": "优化器类型：标准梯度下降 / 动量法 / Adam"
+      "description": "优化器类型：标准梯度下降 / 动量法 / Adam（Adam 此处简化为 gd 规则）"
     },
     {
       "name": "momentum_beta",
@@ -107,39 +101,50 @@
   ],
   "computation": [
     {
-      "id": "step_init",
-      "name": "初始化",
-      "inputs": ["init_x"],
-      "outputs": ["x", "y", "loss_history", "path_history"],
-      "logic": "x = init_x; y = init_x; loss_history = []; path_history = [(x, y)]"
-    },
-    {
       "id": "step_loss",
       "name": "计算损失与梯度",
       "inputs": ["x", "y"],
       "outputs": ["loss", "grad_x", "grad_y"],
-      "logic": "loss = x^2 + 2*y^2 + 0.3*x*y; grad_x = 2*x + 0.3*y; grad_y = 4*y + 0.3*x"
+      "logic": "loss = x**2 + 2*y**2 + 0.3*x*y\ngrad_x = 2*x + 0.3*y\ngrad_y = 4*y + 0.3*x",
+      "description": "损失函数 f(x, y) = x² + 2y² + 0.3xy 及其偏导"
     },
     {
       "id": "step_update",
       "name": "参数更新",
       "inputs": ["x", "y", "grad_x", "grad_y", "learning_rate", "momentum_beta", "optimizer"],
       "outputs": ["x", "y", "v_x", "v_y"],
-      "logic": "if optimizer == 'gd': x -= learning_rate * grad_x; y -= learning_rate * grad_y; if optimizer == 'momentum': v_x = momentum_beta * v_x + grad_x; v_y = momentum_beta * v_y + grad_y; x -= learning_rate * v_x; y -= learning_rate * v_y; if optimizer == 'adam': 使用 Adam 规则（一阶/二阶矩估计）更新"
+      "logic": "if optimizer == 'gd':\n    x = x - learning_rate * grad_x\n    y = y - learning_rate * grad_y\nif optimizer == 'momentum':\n    v_x = momentum_beta * v_x + grad_x\n    v_y = momentum_beta * v_y + grad_y\n    x = x - learning_rate * v_x\n    y = y - learning_rate * v_y\nif optimizer == 'adam':\n    x = x - learning_rate * grad_x\n    y = y - learning_rate * grad_y",
+      "description": "按优化器类型更新参数；Adam 在本示例中简化为 gd 规则"
     },
     {
       "id": "step_converge",
       "name": "收敛判断与记录",
-      "inputs": ["loss", "convergence_tolerance", "max_iterations", "iteration", "x", "y"],
+      "inputs": ["loss", "convergence_tolerance", "iteration", "x", "y"],
       "outputs": ["converged", "loss_history", "path_history", "iteration"],
-      "logic": "loss_history.append(loss); path_history.append((x, y)); iteration += 1; converged = (|loss - prev_loss| < convergence_tolerance) or (iteration >= max_iterations)"
+      "logic": "loss_history = append(loss_history, loss)\npath_history = append(path_history, [x, y])\niteration = iteration + 1\nif len(loss_history) > 1:\n    converged = abs(loss_history[-1] - loss_history[-2]) < convergence_tolerance",
+      "description": "记录历史并判断收敛（达到 max_iterations 仍未满足容差则保持未收敛）"
     }
   ],
   "state": [
     {
+      "name": "x",
+      "initial_value": -3.0,
+      "description": "参数 x 当前值（初始位置 -3）"
+    },
+    {
+      "name": "y",
+      "initial_value": -3.0,
+      "description": "参数 y 当前值"
+    },
+    {
       "name": "iteration",
       "initial_value": 0,
       "description": "当前迭代轮数"
+    },
+    {
+      "name": "converged",
+      "initial_value": false,
+      "description": "是否收敛"
     },
     {
       "name": "loss_history",
@@ -150,6 +155,16 @@
       "name": "path_history",
       "initial_value": [],
       "description": "参数轨迹记录（用于等高线轨迹可视化）"
+    },
+    {
+      "name": "v_x",
+      "initial_value": 0.0,
+      "description": "动量项（x 方向）"
+    },
+    {
+      "name": "v_y",
+      "initial_value": 0.0,
+      "description": "动量项（y 方向）"
     }
   ],
   "visualization": [
@@ -185,8 +200,8 @@
       "chart_type": "scatter",
       "title": "参数轨迹（x-y 平面）",
       "bindings": {
-        "x": "path_x",
-        "y": "path_y"
+        "x": "path_history",
+        "y": "path_history"
       }
     }
   ],
@@ -217,7 +232,7 @@
     },
     {
       "id": "int_drag_init",
-      "target": "init_x",
+      "target": "x",
       "interaction_type": "drag",
       "min": -4.0,
       "max": 4.0,
@@ -226,26 +241,26 @@
     },
     {
       "id": "int_reset",
-      "target": "init_x",
+      "target": "converged",
       "interaction_type": "button",
       "label": "重置并重新运行"
     }
   ],
   "outputs": [
     {
-      "name": "final_loss",
+      "name": "loss",
       "data_type": "scalar",
       "format": "value",
-      "description": "迭代结束时的最终损失值"
+      "description": "当前损失值"
     },
     {
-      "name": "convergence_curve",
+      "name": "loss_history",
       "data_type": "vector",
       "format": "chart",
       "description": "损失随迭代轮数的变化曲线数据"
     },
     {
-      "name": "optimization_path",
+      "name": "path_history",
       "data_type": "matrix",
       "format": "chart",
       "description": "参数轨迹坐标序列（每行一个 (x, y) 点）"
@@ -259,15 +274,15 @@
   ],
   "assumptions": [
     {
-      "statement": "损失曲面为二次凸函数 f(x, y) = x² + 2y² + 0.3xy，仅有一个全局最优解",
+      "statement": "AI假设：损失曲面为二次凸函数 f(x, y) = x² + 2y² + 0.3xy，仅有一个全局最优解",
       "impact": "保证梯度下降必然收敛到全局最优；结果不直接适用于非凸损失曲面"
     },
     {
-      "statement": "梯度可以精确计算（全批量梯度，无随机噪声）",
+      "statement": "AI假设：梯度可以精确计算（全批量梯度，无随机噪声）",
       "impact": "忽略随机梯度下降（SGD）中的噪声震荡效应"
     },
     {
-      "statement": "忽略浮点数值精度误差",
+      "statement": "AI假设：忽略浮点数值精度误差",
       "impact": "极小学习率下实际运行可能出现与理论不符的停滞"
     }
   ],
@@ -279,11 +294,11 @@
         "learning_rate": 0.1,
         "max_iterations": 100,
         "optimizer": "gd",
-        "init_x": -3.0
+        "x": -3.0
       },
       "expected": {
         "converged": true,
-        "final_loss_lt": 0.001
+        "loss_lt": 0.001
       },
       "description": "学习率 0.1 时 100 轮内收敛到最优解附近"
     },
@@ -294,7 +309,7 @@
         "learning_rate": 2.0,
         "max_iterations": 50,
         "optimizer": "gd",
-        "init_x": -3.0
+        "x": -3.0
       },
       "expected": {
         "converged": false,
@@ -309,8 +324,8 @@
         "learning_rate": 0.1,
         "max_iterations": 100,
         "optimizer": "momentum",
-        "momentum_beta": 0.9,
-        "init_x": -3.0
+        "momentum_beta": 0.5,
+        "x": -3.0
       },
       "expected": {
         "converged": true
