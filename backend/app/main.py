@@ -1,10 +1,12 @@
-"""FastAPI 应用入口：生命周期、CORS、路由挂载与系统接口。"""
+"""FastAPI 应用入口：生命周期、CORS、统一响应、路由挂载与系统接口。"""
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app.api.v1.router import api_router
 from app.config.settings import settings
@@ -35,6 +37,47 @@ app.add_middleware(
 )
 
 app.include_router(api_router, prefix=settings.API_V1_PREFIX)
+
+
+@app.exception_handler(HTTPException)
+async def http_exception_handler(_: Request, exc: HTTPException) -> JSONResponse:
+    """业务异常 → 统一响应格式。"""
+    message = exc.detail if isinstance(exc.detail, str) else str(exc.detail)
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={"code": exc.status_code, "message": message, "data": None},
+    )
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(
+    _: Request, exc: RequestValidationError
+) -> JSONResponse:
+    """请求参数校验失败（Pydantic）→ 统一响应格式。"""
+    errors = exc.errors()
+    if errors:
+        first = errors[0]
+        location = ".".join(str(item) for item in first.get("loc", ()))
+        message = (
+            f"{location}: {first.get('msg', '参数校验失败')}"
+            if location
+            else first.get("msg", "参数校验失败")
+        )
+    else:
+        message = "参数校验失败"
+    return JSONResponse(
+        status_code=422,
+        content={"code": 422, "message": message, "data": None},
+    )
+
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(_: Request, _exc: Exception) -> JSONResponse:
+    """未捕获异常 → 统一响应格式（HTTP 500）。"""
+    return JSONResponse(
+        status_code=500,
+        content={"code": 500, "message": "服务器内部错误", "data": None},
+    )
 
 
 @app.get("/", tags=["system"], summary="服务信息")

@@ -1,12 +1,12 @@
 """API v1 路由汇总。
 
-各业务模块的路由文件建议放在本目录下（如 papers.py、experiments.py），
-并在下方统一注册：
-
-    from app.api.v1 import papers
-    api_router.include_router(papers.router, prefix="/papers", tags=["papers"])
+各业务模块的路由文件放在本目录下（如 projects.py），并在下方统一注册。
 """
 
 from fastapi import APIRouter
 
+from app.api.v1 import projects
+
 api_router = APIRouter()
+
+api_router.include_router(projects.router, prefix="/projects", tags=["项目管理"])

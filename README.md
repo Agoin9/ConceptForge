@@ -96,6 +96,20 @@ npx shadcn@latest add button card dialog ...
 
 所有后端配置项均有默认值，复制 `.env.example` 为 `.env` 后可自行覆盖。
 
+## 已实现接口（API v1）
+
+统一响应格式：`{"code": 200, "message": "success", "data": ...}`；发生错误时 `code` 与 HTTP 状态码一致（如 404 / 422），`data` 为 `null`。
+
+| 方法   | 路径                          | 说明                                             |
+| ------ | ----------------------------- | ------------------------------------------------ |
+| POST   | `/api/v1/projects`            | 创建项目（自动校验所属用户存在）                 |
+| GET    | `/api/v1/projects`            | 项目分页列表，支持 `user_id` / `page` / `page_size` 参数 |
+| GET    | `/api/v1/projects/{project_id}` | 项目详情                                       |
+| PUT    | `/api/v1/projects/{project_id}` | 更新项目（`name` / `type`，至少提供一个）      |
+| DELETE | `/api/v1/projects/{project_id}` | 删除项目                                       |
+
+数据库共 10 张表（users、projects、documents、document_sections、concepts、concept_relations、experiments、experiment_specs、quizzes、questions），应用启动时自动建表；完整接口文档见 <http://127.0.0.1:8000/docs>。
+
 ## 开发约定
 
 - **后端路由**：在 `backend/app/api/v1/` 下按业务模块创建路由文件（如 `papers.py`），注册到 `router.py`；请求/响应模型定义在 `app/schemas/`，业务逻辑写在 `app/services/`。

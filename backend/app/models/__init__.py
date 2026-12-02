@@ -5,6 +5,32 @@
 """
 
 from app.models.base import Base
+from app.models.concept import Concept
+from app.models.concept_relation import ConceptRelation
 from app.models.database import SessionLocal, create_db_and_tables, engine, get_db
+from app.models.document import Document
+from app.models.document_section import DocumentSection
+from app.models.experiment import Experiment
+from app.models.experiment_spec import ExperimentSpec
+from app.models.project import Project
+from app.models.question import Question
+from app.models.quiz import Quiz
+from app.models.user import User
 
-__all__ = ["Base", "SessionLocal", "create_db_and_tables", "engine", "get_db"]
+__all__ = [
+    "Base",
+    "Concept",
+    "ConceptRelation",
+    "Document",
+    "DocumentSection",
+    "Experiment",
+    "ExperimentSpec",
+    "Project",
+    "Question",
+    "Quiz",
+    "SessionLocal",
+    "User",
+    "create_db_and_tables",
+    "engine",
+    "get_db",
+]

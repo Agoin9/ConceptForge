@@ -1,6 +1,6 @@
 """数据库引擎、会话与建表工具（SQLite / SQLAlchemy 2）。"""
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.config.settings import settings
@@ -15,6 +15,15 @@ engine = create_engine(
         else {}
     ),
 )
+
+if settings.DATABASE_URL.startswith("sqlite"):
+    # SQLite 默认不强制外键约束，需要为每个连接开启
+    @event.listens_for(engine, "connect")
+    def _enable_sqlite_foreign_keys(dbapi_connection, _connection_record) -> None:
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.close()
+
 
 SessionLocal = sessionmaker(bind=engine, autocommit=False, autoflush=False)
 
