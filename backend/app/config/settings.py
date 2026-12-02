@@ -17,6 +17,10 @@ class Settings(BaseSettings):
     DATABASE_URL: str = "sqlite:///./conceptforge.db"
     UPLOAD_DIR: str = "uploads"
     MAX_UPLOAD_SIZE: int = 50 * 1024 * 1024  # 上传大小上限（字节），默认 50MB
+    # DeepSeek API（概念提取；不配置 DEEPSEEK_API_KEY 时自动降级为规则提取）
+    DEEPSEEK_API_KEY: str = ""
+    DEEPSEEK_BASE_URL: str = "https://api.deepseek.com"
+    DEEPSEEK_MODEL: str = "deepseek-chat"
     CORS_ORIGINS: list[str] = [
         "http://localhost:5173",
         "http://127.0.0.1:5173",

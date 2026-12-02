@@ -3,6 +3,7 @@ import {
   FlaskConical,
   GraduationCap,
   LayoutDashboard,
+  Network,
   type LucideIcon,
 } from 'lucide-react'
 import { NavLink, Outlet, useParams } from 'react-router-dom'
@@ -18,6 +19,7 @@ import { formatDate } from '@/utils/format'
 const tabs: { to: string; label: string; icon: LucideIcon; end?: boolean }[] = [
   { to: '.', label: '概览', icon: LayoutDashboard, end: true },
   { to: 'documents', label: '论文文档', icon: FileText },
+  { to: 'knowledge', label: '知识图谱', icon: Network },
   { to: 'experiments', label: '实验', icon: FlaskConical },
   { to: 'quizzes', label: '测验', icon: GraduationCap },
 ]

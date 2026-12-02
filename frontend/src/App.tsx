@@ -6,6 +6,7 @@ import NotFoundPage from '@/pages/NotFound'
 import ProjectDetailPage from '@/pages/ProjectDetail'
 import ProjectDocumentsPage from '@/pages/ProjectDocuments'
 import ProjectExperimentsPage from '@/pages/ProjectExperiments'
+import ProjectKnowledgePage from '@/pages/ProjectKnowledge'
 import ProjectOverviewPage from '@/pages/ProjectOverview'
 import ProjectQuizzesPage from '@/pages/ProjectQuizzes'
 import ProjectsPage from '@/pages/Projects'
@@ -25,6 +26,7 @@ export default function App() {
             <Route index element={<ProjectOverviewPage />} />
             <Route path="documents" element={<ProjectDocumentsPage />} />
             <Route path="experiments" element={<ProjectExperimentsPage />} />
+            <Route path="knowledge" element={<ProjectKnowledgePage />} />
             <Route path="quizzes" element={<ProjectQuizzesPage />} />
           </Route>
           <Route path="*" element={<NotFoundPage />} />

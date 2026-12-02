@@ -92,3 +92,12 @@ def list_document_sections(db: Session, document_id: int) -> list[DocumentSectio
             .order_by(DocumentSection.page_num, DocumentSection.id)
         ).all()
     )
+
+
+def get_latest_success_document(db: Session, project_id: int) -> Document | None:
+    """项目最新解析成功的文档（概念提取的输入来源）。"""
+    return db.scalars(
+        select(Document)
+        .where(Document.project_id == project_id, Document.status == "success")
+        .order_by(Document.created_at.desc(), Document.id.desc())
+    ).first()

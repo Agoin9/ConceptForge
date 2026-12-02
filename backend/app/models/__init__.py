@@ -6,6 +6,7 @@
 
 from app.models.base import Base
 from app.models.concept import Concept
+from app.models.concept_extraction import ConceptExtraction
 from app.models.concept_relation import ConceptRelation
 from app.models.database import SessionLocal, create_db_and_tables, engine, get_db
 from app.models.document import Document
@@ -20,6 +21,7 @@ from app.models.user import User
 __all__ = [
     "Base",
     "Concept",
+    "ConceptExtraction",
     "ConceptRelation",
     "Document",
     "DocumentSection",

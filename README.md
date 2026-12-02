@@ -6,7 +6,7 @@
 
 | 层   | 技术                                                         |
 | ---- | ------------------------------------------------------------ |
-| 前端 | React 19 · TypeScript · Vite · Tailwind CSS v4 · shadcn/ui   |
+| 前端 | React 19 · TypeScript · Vite · Tailwind CSS v4 · shadcn/ui · ECharts   |
 | 后端 | Python · FastAPI · Pydantic v2 · SQLAlchemy 2 · SQLite       |
 
 ## 目录结构
@@ -95,6 +95,9 @@ npx shadcn@latest add button card dialog ...
 | backend/.env   | `API_V1_PREFIX`     | `/api/v1`                                    | API 版本前缀                 |
 | backend/.env   | `DATABASE_URL`      | `sqlite:///./conceptforge.db`                | 数据库连接地址               |
 | backend/.env   | `CORS_ORIGINS`      | `["http://localhost:5173", "http://127.0.0.1:5173"]` | 允许跨域来源（JSON 数组） |
+| backend/.env   | `DEEPSEEK_API_KEY`  | `""` | DeepSeek API Key（不配置则自动降级为规则提取） |
+| backend/.env   | `DEEPSEEK_BASE_URL` | `https://api.deepseek.com` | DeepSeek API 地址 |
+| backend/.env   | `DEEPSEEK_MODEL`    | `deepseek-chat` | DeepSeek 模型名称 |
 | frontend/.env  | `VITE_API_BASE_URL` | `/api`                                       | 前端请求 API 的基础路径      |
 
 所有后端配置项均有默认值，复制 `.env.example` 为 `.env` 后可自行覆盖。
@@ -114,6 +117,10 @@ npx shadcn@latest add button card dialog ...
 | GET    | `/api/v1/projects/{project_id}/documents` | 项目文档列表（含解析状态）              |
 | GET    | `/api/v1/documents/{document_id}`         | 文档详情（解析状态轮询）                |
 | GET    | `/api/v1/documents/{document_id}/sections` | 章节列表（按标题层级拆分的结果）       |
+| POST   | `/api/v1/projects/{project_id}/concepts/extract` | 触发概念提取（后台，DeepSeek 失败自动降级） |
+| GET    | `/api/v1/projects/{project_id}/concepts/extraction` | 最新提取任务状态（轮询）           |
+| GET    | `/api/v1/projects/{project_id}/concepts` | 概念列表（含原文依据与页码）              |
+| GET    | `/api/v1/projects/{project_id}/concepts/relations` | 概念关系列表（含两端名称）          |
 
 数据库共 10 张表（users、projects、documents、document_sections、concepts、concept_relations、experiments、experiment_specs、quizzes、questions），应用启动时自动建表；完整接口文档见 <http://127.0.0.1:8000/docs>。
 
@@ -125,12 +132,14 @@ npx shadcn@latest add button card dialog ...
 | `/projects`              | 项目列表 | 项目卡片网格，支持新建项目                 |
 | `/projects/:id`          | 项目详情 | 项目信息 + 概览/文档/实验/测验页签         |
 | `/projects/:id/documents` | 论文文档 | PDF 拖拽上传、解析状态轮询、章节目录阅读   |
+| `/projects/:id/knowledge` | 知识图谱 | ECharts 关系图：拖拽缩放、搜索节点、概念详情与原文依据 |
 | `/projects/:id/experiments` | 实验列表 | 交互式实验（功能开发中，占位空状态）       |
 | `/projects/:id/quizzes`  | 学习测验 | 概念测验（功能开发中，占位空状态）         |
 
 - 整体布局：左侧边栏 + 顶部导航栏（面包屑、深浅色切换）+ 内容区
 - 所有数据页面均包含：加载骨架屏、空状态、错误重试状态
 - 论文解析基于 PyPDF2 的启发式章节拆分（摘要/引言/方法/实验/结论等），仅支持含文本层的 PDF（扫描件请先 OCR）
+- 概念提取优先调用 DeepSeek（需配置 `DEEPSEEK_API_KEY`），失败时自动降级为规则提取并在页面提示；所有概念均带原文依据（逐字校验，无法溯源的 AI 结果会被丢弃）与页码
 - 深浅色模式：顶栏太阳/月亮按钮切换，持久化到 localStorage，跟随系统初始值
 - 新建项目依赖后端 `users` 表存在 `id=1` 的用户（用户体系接入前的临时约定，见 `src/api/projects.ts`）
 
