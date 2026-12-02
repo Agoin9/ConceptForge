@@ -1,0 +1,44 @@
+# ===== Python / FastAPI =====
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.db
+*.sqlite3
+
+# ===== Node / Vite =====
+node_modules/
+dist/
+dist-ssr/
+*.local
+*.tsbuildinfo
+
+# ===== 环境变量 =====
+.env
+.env.*
+!.env.example
+
+# ===== IDE / 编辑器 =====
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+
+# ===== 操作系统 =====
+.DS_Store
+Thumbs.db
+
+# ===== 日志 =====
+*.log
+logs/
+
+# ===== Claude Code 本地设置 =====
+.claude/settings.local.json

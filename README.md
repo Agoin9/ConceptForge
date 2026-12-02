@@ -1,0 +1,104 @@
+# ConceptForge — 智能学术论文交互式实验生成平台
+
+前后端分离架构的学术论文交互式实验生成平台。
+
+## 技术栈
+
+| 层   | 技术                                                         |
+| ---- | ------------------------------------------------------------ |
+| 前端 | React 19 · TypeScript · Vite · Tailwind CSS v4 · shadcn/ui   |
+| 后端 | Python · FastAPI · Pydantic v2 · SQLAlchemy 2 · SQLite       |
+
+## 目录结构
+
+```
+ConceptForge/
+├── frontend/                      # 前端（React + Vite）
+│   ├── src/
+│   │   ├── pages/                 # 页面组件（与路由一一对应）
+│   │   ├── components/            # 通用业务组件
+│   │   │   └── ui/                # shadcn/ui 基础组件（CLI 生成）
+│   │   ├── hooks/                 # 自定义 React Hooks
+│   │   ├── lib/                   # shadcn/ui 工具函数（cn 等）
+│   │   ├── utils/                 # 前端通用工具函数
+│   │   ├── types/                 # TypeScript 类型定义
+│   │   ├── assets/                # 图片等静态资源
+│   │   ├── App.tsx                # 路由配置
+│   │   ├── main.tsx               # 应用入口
+│   │   └── index.css              # Tailwind 入口 + shadcn 主题变量
+│   ├── vite.config.ts             # Vite 配置（含 /api → 后端代理）
+│   ├── components.json            # shadcn/ui CLI 配置
+│   └── .env.example
+├── backend/                       # 后端（FastAPI）
+│   ├── app/
+│   │   ├── api/v1/                # API 路由（按模块拆分，注册到 router.py）
+│   │   ├── models/                # SQLAlchemy ORM 模型与数据库连接
+│   │   ├── schemas/               # Pydantic 请求/响应模型
+│   │   ├── services/              # 业务逻辑层
+│   │   ├── config/                # 应用配置（pydantic-settings）
+│   │   ├── utils/                 # 后端通用工具
+│   │   └── main.py                # FastAPI 入口（生命周期、CORS、路由挂载）
+│   ├── requirements.txt
+│   └── .env.example
+├── .gitignore
+└── README.md
+```
+
+## 快速开始
+
+### 1. 启动后端（端口 8000）
+
+```bash
+cd backend
+python -m venv .venv
+# Windows:
+.venv\Scripts\activate
+# Linux / macOS:
+# source .venv/bin/activate
+
+pip install -r requirements.txt
+cp .env.example .env    # 可选；Windows 用 copy .env.example .env
+uvicorn app.main:app --reload
+```
+
+- 交互式 API 文档（Swagger）：<http://127.0.0.1:8000/docs>
+- 健康检查：<http://127.0.0.1:8000/health>
+- 首次启动自动创建 SQLite 数据库：`backend/conceptforge.db`
+
+### 2. 启动前端（端口 5173）
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+访问 <http://localhost:5173>。开发模式下 `/api` 请求由 Vite 代理转发到后端 `http://127.0.0.1:8000`，无需处理跨域。
+
+### 3. 添加 shadcn/ui 组件
+
+```bash
+cd frontend
+npx shadcn@latest add button card dialog ...
+```
+
+组件会生成到 `src/components/ui/`，并自动更新依赖与主题变量。
+
+## 环境变量
+
+| 文件           | 变量                | 默认值                                       | 说明                         |
+| -------------- | ------------------- | -------------------------------------------- | ---------------------------- |
+| backend/.env   | `APP_NAME`          | `ConceptForge API`                           | 应用名称                     |
+| backend/.env   | `API_V1_PREFIX`     | `/api/v1`                                    | API 版本前缀                 |
+| backend/.env   | `DATABASE_URL`      | `sqlite:///./conceptforge.db`                | 数据库连接地址               |
+| backend/.env   | `CORS_ORIGINS`      | `["http://localhost:5173", "http://127.0.0.1:5173"]` | 允许跨域来源（JSON 数组） |
+| frontend/.env  | `VITE_API_BASE_URL` | `/api`                                       | 前端请求 API 的基础路径      |
+
+所有后端配置项均有默认值，复制 `.env.example` 为 `.env` 后可自行覆盖。
+
+## 开发约定
+
+- **后端路由**：在 `backend/app/api/v1/` 下按业务模块创建路由文件（如 `papers.py`），注册到 `router.py`；请求/响应模型定义在 `app/schemas/`，业务逻辑写在 `app/services/`。
+- **数据库模型**：在 `app/models/` 中继承 `Base` 定义模型，应用启动时自动建表（开发环境；生产环境建议引入 Alembic 迁移）。
+- **前端路由**：页面组件放在 `src/pages/`，在 `App.tsx` 中注册路由。
+- **前端类型**：跨组件共享的类型统一从 `src/types/index.ts` 导出。
