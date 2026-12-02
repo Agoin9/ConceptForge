@@ -1,205 +1,188 @@
-# ConceptForge — 智能学术论文交互式实验生成平台
+# ConceptForge —— 智能学术论文交互式实验生成平台
 
-前后端分离架构的学术论文交互式实验生成平台。
+> **一句话定位**：上传一篇论文，自动解析章节、提取知识概念、生成可交互实验（UES 规范驱动），并通过四级验证中心评定实验真实性——把「读论文」变成「做实验」。
+
+**解决的痛点**：科研论文方法难理解、实验难复现、讲解成本高。ConceptForge 打通「论文 → 知识图谱 → 交互式实验 → 学习评测 → 组会讲解」的完整闭环，所有 AI 生成内容强制原文溯源（逐字校验 + 页码标注），实验计算在安全沙箱中执行。
+
+## 八大核心功能
+
+1. **项目管理**：科研项目 CRUD，组织论文、实验与测验的统一工作区
+2. **论文上传解析**：PDF 拖拽上传、PyPDF2 文本提取、按标题层级自动拆分章节（摘要/引言/方法/实验/结论）、章节目录阅读器
+3. **知识理解中心**：DeepSeek 提取核心问题/关键概念/公式/算法步骤/参数/输入输出，ECharts 关系图谱（拖拽/缩放/搜索），失败自动降级规则提取
+4. **实验可行性分析**：AI 识别实验类型（UES 五选一）、0-100 可行性评分、缺失参数与需补充信息、条件不足时建议「简化原理实验」并标注
+5. **UES 实验引擎**：通用实验描述规范（JSON Schema + Pydantic 校验）、Prompt 链自动生成实验、四区域交互渲染（参数控制/可视化/AI 讲解/结果区）
+6. **安全计算引擎 + 验证中心**：受限 Python 沙箱（AST 白名单、步数预算、10 秒超时、禁文件/网络）、单步/连续/暂停/重置/参数实时重算；自动执行测试用例并评定 **L1 原理可视化 / L2 可执行模拟 / L3 方法实现验证 / L4 论文结果复现**
+7. **实验管理**：运行记录保存（参数+结果+备注）、双实验对比（差异高亮）、历史配置一键回放
+8. **学习评测 + 组会讲解**：五题型自动出题（单选/多选/判断/填空/参数预测）、错因诊断与掌握度热力图；八段式讲解脚本、投屏演示模式（内嵌可操作实验）、Markdown 一键导出
 
 ## 技术栈
 
-| 层   | 技术                                                         |
-| ---- | ------------------------------------------------------------ |
-| 前端 | React 19 · TypeScript · Vite · Tailwind CSS v4 · shadcn/ui · ECharts   |
-| 后端 | Python · FastAPI · Pydantic v2 · SQLAlchemy 2 · SQLite       |
+| 层 | 技术 |
+| --- | --- |
+| 前端 | React 19 · TypeScript · Vite 6 · Tailwind CSS v4 · shadcn 风格组件 · ECharts · React Router 7 |
+| 后端 | Python 3.12 · FastAPI · Pydantic v2 · SQLAlchemy 2 · SQLite |
+| AI 服务 | DeepSeek API（chat/completions，JSON 输出模式） |
+| 关键库 | PyPDF2（PDF 解析）· python-multipart（文件上传）· pydantic-settings（配置） |
 
-## 目录结构
+## 环境要求
 
-```
-ConceptForge/
-├── frontend/                      # 前端（React + Vite）
-│   ├── src/
-│   │   ├── api/                   # 后端 API 调用封装（fetch + 统一响应解析）
-│   │   ├── pages/                 # 页面组件（与路由一一对应）
-│   │   ├── components/
-│   │   │   ├── ui/                # 基础 UI 组件（shadcn 风格，可用 CLI 继续添加）
-│   │   │   ├── layout/            # 整体布局（侧边栏 / 顶栏）
-│   │   │   └── common/            # 通用组件（空状态 / 项目卡片 / 新建弹窗等）
-│   │   ├── hooks/                 # 自定义 React Hooks（useTheme / useProjects 等）
-│   │   ├── lib/                   # shadcn/ui 工具函数（cn）
-│   │   ├── utils/                 # 前端通用工具函数
-│   │   ├── types/                 # TypeScript 类型定义
-│   │   ├── assets/                # 图片等静态资源
-│   │   ├── App.tsx                # 路由配置
-│   │   ├── main.tsx               # 应用入口
-│   │   └── index.css              # Tailwind 入口 + shadcn 主题变量
-│   ├── vite.config.ts             # Vite 配置（含 /api → 后端代理）
-│   ├── components.json            # shadcn/ui CLI 配置
-│   └── .env.example
-├── backend/                       # 后端（FastAPI）
-│   ├── app/
-│   │   ├── api/v1/                # API 路由（按模块拆分，注册到 router.py）
-│   │   ├── models/                # SQLAlchemy ORM 模型与数据库连接
-│   │   ├── schemas/               # Pydantic 请求/响应模型
-│   │   ├── services/              # 业务逻辑层
-│   │   ├── config/                # 应用配置（pydantic-settings）
-│   │   ├── utils/                 # 后端通用工具
-│   │   └── main.py                # FastAPI 入口（生命周期、CORS、路由挂载）
-│   ├── ues.schema.json            # UES 规范 JSON Schema（由 Pydantic 模型生成）
-│   ├── examples/                  # UES 示例文件
-│   ├── scripts/                   # 工具脚本（生成 Schema / 校验 UES 文件）
-│   ├── requirements.txt
-│   └── .env.example
-├── .gitignore
-└── README.md
+| 项目 | 要求 | 说明 |
+| --- | --- | --- |
+| Python | **3.10+**（开发用 3.12） | 后端运行环境 |
+| Node.js | **18+**（开发用 20） | 前端构建环境，建议使用 npm 10 |
+| DeepSeek API Key | 可选（强烈建议） | 不配置时概念提取/实验生成/出题/讲解脚本自动**降级为规则版本**，全流程仍可跑通 |
+| 操作系统 | Windows / macOS / Linux | 本项目在 Windows 11 上开发验证 |
+
+## 🚀 极速复现步骤（10 分钟跑通）
+
+### 第 1 步：克隆仓库
+
+```bash
+git clone <你的仓库地址> conceptforge
+cd conceptforge
 ```
 
-## 快速开始
-
-### 1. 启动后端（端口 8000）
+### 第 2 步：启动后端
 
 ```bash
 cd backend
+
+# 2.1 创建虚拟环境并安装依赖
 python -m venv .venv
 # Windows:
 .venv\Scripts\activate
-# Linux / macOS:
+# macOS / Linux:
 # source .venv/bin/activate
 
 pip install -r requirements.txt
-cp .env.example .env    # 可选；Windows 用 copy .env.example .env
-uvicorn app.main:app --reload
+
+# 2.2 配置环境变量（可选，不配置也能跑；AI 功能降级）
+# Windows:
+copy .env.example .env
+# macOS / Linux:
+# cp .env.example .env
+
+# 编辑 .env，填入 DeepSeek API Key（申请地址 https://platform.deepseek.com）
+# DEEPSEEK_API_KEY=sk-xxxxxxxxxxxxxxxx
+
+# 2.3 启动后端（保持此窗口开启）
+uvicorn app.main:app --reload --port 8000
 ```
 
-- 交互式 API 文档（Swagger）：<http://127.0.0.1:8000/docs>
-- 健康检查：<http://127.0.0.1:8000/health>
-- 首次启动自动创建 SQLite 数据库：`backend/conceptforge.db`
+看到 `Application startup complete` 即成功。首次启动自动建表并播种 demo 用户。
 
-### 2. 启动前端（端口 5173）
+### 第 3 步：启动前端（另开一个终端）
 
 ```bash
 cd frontend
+
+# 3.1 安装依赖
 npm install
+
+# 3.2 配置环境变量（可选，默认值即可用）
+# Windows: copy .env.example .env
+
+# 3.3 启动开发服务器（保持此窗口开启）
 npm run dev
 ```
 
-访问 <http://localhost:5173>。开发模式下 `/api` 请求由 Vite 代理转发到后端 `http://127.0.0.1:8000`，无需处理跨域。
+### 第 4 步：访问与首次使用
 
-### 3. 添加 shadcn/ui 组件
+- 前端：**http://localhost:5173**
+- 后端 API 文档（Swagger）：**http://127.0.0.1:8000/docs**
+- 健康检查：http://127.0.0.1:8000/health
 
-```bash
-cd frontend
-npx shadcn@latest add button card dialog ...
+**首次使用流程**（5 分钟体验核心闭环）：
+
+1. 首页 →「新建项目」→ 填写名称创建项目
+2. 进入项目 →「论文文档」→ 拖拽上传一篇**文本版 PDF 论文**（扫描件请先 OCR）→ 等待「解析成功」
+3. 「知识图谱」→ 点「提取概念」→ 查看概念关系图（未配 Key 时显示黄色降级提示，属正常）
+4. 「实验」→ 选择文档 →「先做可行性分析」→「生成实验」→ 确认参数后「确认创建」（自动进入验证中心评级）
+5. 打开实验 → 拖动参数滑块实时重算 → 单步/连续运行 → 保存两条不同参数的记录 → 勾选对比
+6. 「测验」→「生成测验」→ 答题 → 查看得分、错因诊断与学习进度热力图
+7. 「讲解」→「生成讲解脚本」→ 演示模式逐节讲解（内嵌实验可直接操作）→ 一键导出 Markdown
+
+## 项目目录结构
+
+```
+conceptforge/
+├── backend/                       # FastAPI 后端
+│   ├── app/
+│   │   ├── api/v1/                # 路由：projects / documents / concepts / analyses
+│   │   │                          #      experiments / quizzes / presentations
+│   │   ├── models/                # SQLAlchemy 模型（14 张表）
+│   │   ├── schemas/               # Pydantic：API 契约 + UES 规范校验器（ues.py）
+│   │   ├── services/
+│   │   │   ├── document_parser.py # PDF 提取与章节启发式拆分
+│   │   │   ├── concept_extractor.py # 概念提取 + 逐字溯源校验 + 降级
+│   │   │   ├── experiment_generator.py # Prompt 链生成 UES（Schema 校验重试）
+│   │   │   ├── experiment_engine/ # 沙箱计算引擎（sandbox/worker/engine）
+│   │   │   ├── experiment_verifier.py # 验证中心（L1-L4 评级）
+│   │   │   ├── quiz_generator.py  # 五题型出题 + 降级
+│   │   │   ├── presentation_generator.py # 八段式讲解脚本 + 模板降级
+│   │   │   └── deepseek.py        # DeepSeek 客户端（标准库 urllib，零依赖）
+│   │   └── main.py                # 应用入口：建表/播种/统一响应/全局异常
+│   ├── examples/ues_gradient_descent.json # 梯度下降 UES 示例（引擎可执行）
+│   ├── ues.schema.json            # UES JSON Schema（由 Pydantic 自动生成）
+│   ├── scripts/                   # 工具：生成 Schema / 校验 UES 文件
+│   ├── uploads/                   # 上传的 PDF（自动创建，已 gitignore）
+│   ├── requirements.txt
+│   └── .env.example
+├── frontend/                      # React 前端
+│   ├── src/
+│   │   ├── api/                   # fetch 封装 + 各模块 API
+│   │   ├── components/
+│   │   │   ├── layout/            # 侧边栏 / 顶栏 / 整体布局（移动端抽屉）
+│   │   │   ├── experiments/       # 运行器四区域组件 / 记录对比 / 生成面板
+│   │   │   ├── knowledge/  documents/  presentation/
+│   │   │   ├── common/            # 空状态 / 错误状态 / 项目卡片 / 弹窗
+│   │   │   └── ui/                # shadcn 风格基础组件 + Toast
+│   │   ├── pages/                 # 12 个页面（路由见 App.tsx）
+│   │   ├── hooks/                 # 数据与主题 Hooks（含轮询）
+│   │   └── types/                 # 全量 TypeScript 类型
+│   ├── vite.config.ts             # @ 别名 + /api 代理到后端
+│   └── .env.example
+└── README.md
 ```
 
-组件会生成到 `src/components/ui/`，并自动更新依赖与主题变量。
+## 核心功能演示流程（评审建议顺序）
 
-## 环境变量
+1. **首页**：产品介绍、核心价值、八大能力卡片、最近项目
+2. **新建项目 → 上传论文**：演示章节自动拆分（章节目录 + 页码定位）
+3. **知识图谱**：演示概念提取、关系图拖拽缩放、点击节点看**原文依据与页码**
+4. **可行性分析 → 生成实验**：演示评分、简化标注、参数范围修改、UES Schema 校验
+5. **运行实验**：演示四区域布局、滑块实时重算、单步/连续/暂停/重置、验证等级徽章
+6. **保存与对比**：保存两条不同学习率的记录 → 对比差异高亮
+7. **学习评测**：自动出题 → 答题 → 错因诊断（跳转实验）→ 掌握度热力图
+8. **组会讲解**：演示模式大字体、逐节切换、内嵌实验操作、导出 Markdown
 
-| 文件           | 变量                | 默认值                                       | 说明                         |
-| -------------- | ------------------- | -------------------------------------------- | ---------------------------- |
-| backend/.env   | `APP_NAME`          | `ConceptForge API`                           | 应用名称                     |
-| backend/.env   | `API_V1_PREFIX`     | `/api/v1`                                    | API 版本前缀                 |
-| backend/.env   | `DATABASE_URL`      | `sqlite:///./conceptforge.db`                | 数据库连接地址               |
-| backend/.env   | `CORS_ORIGINS`      | `["http://localhost:5173", "http://127.0.0.1:5173"]` | 允许跨域来源（JSON 数组） |
-| backend/.env   | `DEEPSEEK_API_KEY`  | `""` | DeepSeek API Key（不配置则自动降级为规则提取） |
-| backend/.env   | `DEEPSEEK_BASE_URL` | `https://api.deepseek.com` | DeepSeek API 地址 |
-| backend/.env   | `DEEPSEEK_MODEL`    | `deepseek-chat` | DeepSeek 模型名称 |
-| frontend/.env  | `VITE_API_BASE_URL` | `/api`                                       | 前端请求 API 的基础路径      |
+## 常见问题排查
 
-所有后端配置项均有默认值，复制 `.env.example` 为 `.env` 后可自行覆盖。
+| 问题 | 原因与解决 |
+| --- | --- |
+| 前端页面加载但接口报错 | 后端未启动：确认 8000 端口有服务（`curl http://127.0.0.1:8000/health` 应返回 `{"status":"ok"}`） |
+| 端口被占用 | Windows：`netstat -ano \| findstr :8000` 找到 PID 后 `taskkill /F /PID <PID>`；或改用 `uvicorn app.main:app --port 8001`（需同步改前端 vite.config.ts 代理目标） |
+| 上传 PDF 后解析失败「没有可提取的文本层」 | PDF 是扫描件/图片型，请使用文本版 PDF 或先 OCR |
+| 新建项目提示「用户不存在」 | 后端首次启动会自动播种 demo 用户（id=1）；若被删除，删除 backend/conceptforge.db 后重启后端即可重建 |
+| 概念/实验/题目生成很慢或显示降级 | 未配置 `DEEPSEEK_API_KEY`：编辑 backend/.env 填入 Key 后**重启后端**；降级模式为规则版本，功能完整可用 |
+| 实验运行报「逻辑未通过沙箱校验」 | UES 的 logic 字段必须用受限 Python：幂用 `**`、列表追加用 `append(seq, item)`、禁止属性访问/import/def/try |
+| 前端修改后没生效 | Vite 热更新偶尔失效：浏览器强刷（Ctrl+Shift+R）；或重启 `npm run dev` |
+| pip install 慢/失败 | 使用国内镜像：`pip install -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple` |
+| npm install 慢/失败 | `npm install --registry=https://registry.npmmirror.com` |
 
-## 已实现接口（API v1）
+## 环境变量说明
 
-统一响应格式：`{"code": 200, "message": "success", "data": ...}`；发生错误时 `code` 与 HTTP 状态码一致（如 404 / 422），`data` 为 `null`。
+| 文件 | 变量 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| backend/.env | `DEEPSEEK_API_KEY` | `""` | **建议配置**：DeepSeek API Key，不配置自动降级 |
+| backend/.env | `DEEPSEEK_BASE_URL` | `https://api.deepseek.com` | DeepSeek API 地址 |
+| backend/.env | `DEEPSEEK_MODEL` | `deepseek-chat` | 模型名称 |
+| backend/.env | `DATABASE_URL` | `sqlite:///./conceptforge.db` | 数据库地址 |
+| backend/.env | `UPLOAD_DIR` | `uploads` | PDF 存储目录（相对 backend） |
+| backend/.env | `MAX_UPLOAD_SIZE` | `52428800` | 上传大小上限（字节，50MB） |
+| backend/.env | `CORS_ORIGINS` | 本地 5173 | 跨域来源（JSON 数组） |
+| frontend/.env | `VITE_API_BASE_URL` | `/api` | 前端 API 基础路径（开发环境走 Vite 代理） |
 
-| 方法   | 路径                          | 说明                                             |
-| ------ | ----------------------------- | ------------------------------------------------ |
-| POST   | `/api/v1/projects`            | 创建项目（自动校验所属用户存在）                 |
-| GET    | `/api/v1/projects`            | 项目分页列表，支持 `user_id` / `page` / `page_size` 参数 |
-| GET    | `/api/v1/projects/{project_id}` | 项目详情                                       |
-| PUT    | `/api/v1/projects/{project_id}` | 更新项目（`name` / `type`，至少提供一个）      |
-| DELETE | `/api/v1/projects/{project_id}` | 删除项目                                       |
-| POST   | `/api/v1/projects/{project_id}/documents` | 上传 PDF 论文（后台自动解析章节）       |
-| GET    | `/api/v1/projects/{project_id}/documents` | 项目文档列表（含解析状态）              |
-| GET    | `/api/v1/documents/{document_id}`         | 文档详情（解析状态轮询）                |
-| GET    | `/api/v1/documents/{document_id}/sections` | 章节列表（按标题层级拆分的结果）       |
-| POST   | `/api/v1/projects/{project_id}/concepts/extract` | 触发概念提取（后台，DeepSeek 失败自动降级） |
-| GET    | `/api/v1/projects/{project_id}/concepts/extraction` | 最新提取任务状态（轮询）           |
-| GET    | `/api/v1/projects/{project_id}/concepts` | 概念列表（含原文依据与页码）              |
-| GET    | `/api/v1/projects/{project_id}/concepts/relations` | 概念关系列表（含两端名称）          |
-| POST   | `/api/v1/documents/{document_id}/analysis` | 触发实验类型识别与可生成性分析（后台，DeepSeek 失败自动降级） |
-| GET    | `/api/v1/documents/{document_id}/analysis` | 最新分析报告（评分、缺失参数、简化标注） |
-| POST   | `/api/v1/documents/{document_id}/experiments/generate` | 触发实验自动生成（方案设计 → UES → Schema 校验） |
-| GET    | `/api/v1/documents/{document_id}/experiments/generation` | 最新生成任务（设计稿 + UES 草稿） |
-| POST   | `/api/v1/documents/{document_id}/experiments/confirm` | 确认创建实验（UES 校验，自动触发验证） |
-| GET    | `/api/v1/projects/{project_id}/experiments` | 项目实验列表 |
-| GET    | `/api/v1/experiments/{experiment_id}` | 实验详情（UES 配置 + 验证等级） |
-| POST   | `/api/v1/experiments/{experiment_id}/run` | 执行引擎指令（step/run/pause/reset/update_params） |
-| GET    | `/api/v1/experiments/{experiment_id}/state` | 当前执行状态 |
-| POST   | `/api/v1/experiments/{experiment_id}/save` | 保存当前参数为新配置版本 |
-| GET    | `/api/v1/experiments/{experiment_id}/verification` | 验证报告（L1-L4 真实性等级、问题点、建议） |
-| POST   | `/api/v1/experiments/{experiment_id}/runs` | 保存运行记录（备注 + 参数配置 + 结果） |
-| GET    | `/api/v1/experiments/{experiment_id}/runs` | 历史运行记录列表 |
-| GET    | `/api/v1/experiments/runs/{run_id}` | 运行记录详情（加载历史配置） |
-| DELETE | `/api/v1/experiments/runs/{run_id}` | 删除运行记录 |
-| POST   | `/api/v1/experiments/compare` | 双实验对比（参数差异 + 结果差异 + 指标差异） |
-| POST   | `/api/v1/projects/{project_id}/quizzes/generate` | 生成测验（五题型，后台） |
-| GET    | `/api/v1/projects/{project_id}/quizzes` | 测验列表 |
-| GET    | `/api/v1/projects/{project_id}/quizzes/{quiz_id}` | 测验详情（含题目） |
-| POST   | `/api/v1/projects/{project_id}/quizzes/{quiz_id}/submit` | 提交答案并评分（错因诊断） |
-| GET    | `/api/v1/projects/{project_id}/quizzes/progress` | 学习进度统计（掌握度/易错点/待复习） |
-| POST   | `/api/v1/projects/{project_id}/presentations/generate` | 生成组会讲解脚本（八段式 + 讨论问题） |
-| GET    | `/api/v1/projects/{project_id}/presentations` | 最新讲解脚本（轮询） |
-| GET    | `/api/v1/projects/{project_id}/presentations/export` | 导出讲解脚本为 Markdown |
+## 许可证与致谢
 
-数据库共 10 张表（users、projects、documents、document_sections、concepts、concept_relations、experiments、experiment_specs、quizzes、questions），应用启动时自动建表；完整接口文档见 <http://127.0.0.1:8000/docs>。
-
-## 前端页面（路由）
-
-| 路由                     | 页面     | 说明                                       |
-| ------------------------ | -------- | ------------------------------------------ |
-| `/`                      | 首页     | 统计卡片 + 最近项目                        |
-| `/projects`              | 项目列表 | 项目卡片网格，支持新建项目                 |
-| `/projects/:id`          | 项目详情 | 项目信息 + 概览/文档/实验/测验页签         |
-| `/projects/:id/documents` | 论文文档 | PDF 拖拽上传、解析状态轮询、章节目录阅读   |
-| `/projects/:id/knowledge` | 知识图谱 | ECharts 关系图：拖拽缩放、搜索节点、概念详情与原文依据 |
-| `/projects/:id/experiments` | 实验列表 | 交互式实验（功能开发中，占位空状态）       |
-| `/projects/:id/quizzes`  | 学习测验 | 概念测验（功能开发中，占位空状态）         |
-
-- 整体布局：左侧边栏 + 顶部导航栏（面包屑、深浅色切换）+ 内容区
-- 所有数据页面均包含：加载骨架屏、空状态、错误重试状态
-- 论文解析基于 PyPDF2 的启发式章节拆分（摘要/引言/方法/实验/结论等），仅支持含文本层的 PDF（扫描件请先 OCR）
-- 概念提取优先调用 DeepSeek（需配置 `DEEPSEEK_API_KEY`），失败时自动降级为规则提取并在页面提示；所有概念均带原文依据（逐字校验，无法溯源的 AI 结果会被丢弃）与页码
-- 实验分析：AI 识别实验类型（UES 五选一）并评估可生成性（评分 0-100、可计算公式、缺失参数、需用户补充的信息）；条件不完整或评分过低时自动建议「简化原理实验」并标注；分析证据同样逐字溯源校验，失败时降级为规则分析
-- 深浅色模式：顶栏太阳/月亮按钮切换，持久化到 localStorage，跟随系统初始值
-- 新建项目依赖后端 `users` 表存在 `id=1` 的用户（用户体系接入前的临时约定，见 `src/api/projects.ts`）
-
-## UES 通用实验描述规范
-
-UES（Universal Experiment Specification）是 ConceptForge 的核心标准，用于完整描述一个交互式实验。
-
-- **JSON Schema**：`backend/ues.schema.json`（由 Pydantic 模型自动生成，单一事实来源）
-- **Pydantic 校验器**：`backend/app/schemas/ues.py`（`UESDocument` / `validate_ues()`）
-- **示例**：`backend/examples/ues_gradient_descent.json`（梯度下降算法实验）
-- **CLI 校验**：
-
-```bash
-cd backend
-.venv\Scripts\python scripts\validate_ues.py examples\ues_gradient_descent.json
-# 修改 Pydantic 模型后重新生成 Schema：
-.venv\Scripts\python scripts\generate_ues_schema.py
-```
-
-支持 5 种实验类型（`algorithm_model` 算法模型 / `math_simulation` 数学模拟 / `data_analysis` 数据分析 / `process_mechanism` 流程机制 / `experiment_plan` 实验方案）。
-
-12 个必需字段：`metadata`（名称/领域/来源论文）、`objective`（目标）、`evidence`（原文引用：内容+页码，至少 1 条）、`inputs`（输入定义）、`parameters`（名称/类型/默认值/范围/说明）、`computation`（计算步骤：输入/输出/逻辑）、`state`（状态变量）、`visualization`（图表类型/数据绑定）、`interactions`（滑块/单步/拖拽/选择/开关/按钮）、`outputs`（输出定义）、`assumptions`（简化假设）、`tests`（验证用例）。
-
-校验规则：多余字段拒绝；各分节 ID 唯一；enum 参数必须带 options；min ≤ max；交互 target 必须引用已定义的参数/状态/输入。
-
-**计算执行引擎**：`computation.logic` 使用受限 Python 语法（AST 白名单沙箱：算术（幂用 `**`）、比较、赋值、if/while；白名单函数 abs/min/max/round/pow/sqrt/exp/log/sin/cos/tan/floor/ceil/len/range/sum/mean/linspace/append/random/uniform/pi/e；列表追加用 `append(seq, item)`；禁止属性访问/import/def/lambda/try/文件/网络）。执行在子进程中进行，10 秒超时 + 步数预算防死循环。迭代约定：state 放 `iteration=0`、`converged=False`，每轮顺序执行全部步骤，`converged=True` 表示收敛，参数 `max_iterations` 控制最大轮数；引擎额外提供派生指标 `loss_exploded`。
-
-**验证中心**（实验创建后自动运行）：配置校验（绑定引用/沙箱语法）、计算验证（实际执行 tests 用例，支持 `变量_lt/_gt/_lte/_gte/_eq/_approx` 断言）、交互验证（单步/重置/参数更新）、原文一致性（计算逻辑溯源、AI 假设标记），按实际执行结果评定真实性等级：L1 原理可视化 / L2 可执行模拟 / L3 方法实现验证 / L4 论文结果复现。
-
-## 开发约定
-
-- **后端路由**：在 `backend/app/api/v1/` 下按业务模块创建路由文件（如 `papers.py`），注册到 `router.py`；请求/响应模型定义在 `app/schemas/`，业务逻辑写在 `app/services/`。
-- **数据库模型**：在 `app/models/` 中继承 `Base` 定义模型，应用启动时自动建表（开发环境；生产环境建议引入 Alembic 迁移）。
-- **前端路由**：页面组件放在 `src/pages/`，在 `App.tsx` 中注册路由。
-- **前端类型**：跨组件共享的类型统一从 `src/types/index.ts` 导出。
+比赛演示项目。UES（Universal Experiment Specification）规范见 `backend/ues.schema.json` 与 `backend/examples/ues_gradient_descent.json`。

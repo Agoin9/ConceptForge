@@ -10,7 +10,7 @@ import { formatDate } from '@/utils/format'
 export function ProjectCard({ project }: { project: Project }) {
   return (
     <Link to={`/projects/${project.id}`} className="group block h-full">
-      <Card className="h-full transition-shadow group-hover:shadow-md">
+      <Card className="h-full transition-all duration-200 group-hover:-translate-y-0.5 group-hover:shadow-md">
         <CardHeader>
           <div className="flex items-start justify-between gap-2">
             <CardTitle className="line-clamp-1 text-base">{project.name}</CardTitle>

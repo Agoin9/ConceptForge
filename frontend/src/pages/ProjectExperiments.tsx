@@ -89,11 +89,33 @@ export default function ProjectExperimentsPage() {
     setAnalysisLoading(true)
     try {
       await triggerAnalysis(selectedDocId)
-      // 后台执行，稍后重新拉取
-      window.setTimeout(() => void loadAnalysis(selectedDocId), 3000)
+      // 轮询直到分析进入终态（最长 90 秒）
+      const start = Date.now()
+      const timer = window.setInterval(() => {
+        void getLatestAnalysis(selectedDocId)
+          .then((run) => {
+            const terminal = run && run.status !== 'pending' && run.status !== 'processing'
+            if (terminal || Date.now() - start > 90000) {
+              window.clearInterval(timer)
+              if (terminal) {
+                setAnalysis(run.status === 'success' && run.report ? run : null)
+                if (run.status !== 'success') {
+                  setAnalysisError(`分析失败：${run.error_message ?? '未知错误'}`)
+                }
+              } else {
+                setAnalysisError('分析超时，请稍后在实验页刷新查看')
+              }
+              setAnalysisLoading(false)
+            }
+          })
+          .catch((err: unknown) => {
+            window.clearInterval(timer)
+            setAnalysisLoading(false)
+            setAnalysisError(err instanceof Error ? err.message : '轮询失败')
+          })
+      }, 3000)
     } catch (err) {
       setAnalysisError(err instanceof Error ? err.message : '触发分析失败')
-    } finally {
       setAnalysisLoading(false)
     }
   }
@@ -132,10 +154,10 @@ export default function ProjectExperimentsPage() {
                   ))}
               </select>
               {analysisLoading && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
-              {!analysisLoading && !analysis && !analysisError && (
+              {!analysisLoading && !analysis && (
                 <Button size="sm" variant="outline" onClick={() => void handleTriggerAnalysis()}>
                   <ScanSearch className="h-3.5 w-3.5" />
-                  先做可行性分析
+                  {analysisError ? '重新分析' : '先做可行性分析'}
                 </Button>
               )}
             </div>

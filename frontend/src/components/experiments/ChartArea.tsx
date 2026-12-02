@@ -80,6 +80,11 @@ function ChartCard({ viz, vars }: { viz: UESVisualization; vars: Record<string, 
     } else if (chartType === 'heatmap' || chartType === 'contour' || chartType === 'surface') {
       const zRaw = resolve(vars, b.z ?? b.value)
       const z = toArray(zRaw)
+      if (z.length === 0) {
+        option = {} as echarts.EChartsOption
+        chart.setOption(option, true)
+        return
+      }
       const n = Math.floor(Math.sqrt(z.length))
       const data: [number, number, number][] = []
       for (let i = 0; i < n * n && i < z.length; i++) {

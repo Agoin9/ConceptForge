@@ -1,6 +1,7 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 
 import { AppLayout } from '@/components/layout/AppLayout'
+import { ToastProvider } from '@/components/ui/toast'
 import HomePage from '@/pages/Home'
 import NotFoundPage from '@/pages/NotFound'
 import ProjectDetailPage from '@/pages/ProjectDetail'
@@ -21,8 +22,9 @@ import QuizTakePage from '@/pages/QuizTake'
  */
 export default function App() {
   return (
-    <BrowserRouter>
-      <Routes>
+    <ToastProvider>
+      <BrowserRouter>
+        <Routes>
         <Route element={<AppLayout />}>
           <Route index element={<HomePage />} />
           <Route path="projects" element={<ProjectsPage />} />
@@ -39,7 +41,8 @@ export default function App() {
           </Route>
           <Route path="*" element={<NotFoundPage />} />
         </Route>
-      </Routes>
-    </BrowserRouter>
+        </Routes>
+      </BrowserRouter>
+    </ToastProvider>
   )
 }

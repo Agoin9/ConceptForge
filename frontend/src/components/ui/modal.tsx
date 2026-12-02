@@ -34,7 +34,7 @@ export function Modal({ open, onClose, title, description, children, className }
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div
-        className="absolute inset-0 bg-black/50 backdrop-blur-sm"
+        className="animate-fade-in absolute inset-0 bg-black/50 backdrop-blur-sm"
         onClick={onClose}
         aria-hidden="true"
       />
@@ -43,7 +43,7 @@ export function Modal({ open, onClose, title, description, children, className }
         aria-modal="true"
         aria-label={title}
         className={cn(
-          'relative w-full max-w-md rounded-xl border bg-background p-6 shadow-lg',
+          'animate-scale-in relative w-full max-w-md rounded-xl border bg-background p-6 shadow-lg',
           className,
         )}
       >

@@ -24,6 +24,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Modal } from '@/components/ui/modal'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useToast } from '@/components/ui/toast'
 import { useExperimentRunner } from '@/hooks/useExperimentRunner'
 
 /**
@@ -43,19 +44,29 @@ export default function ExperimentRunnerPage() {
   const [runRefreshKey, setRunRefreshKey] = useState(0)
   const [errorLocal, setErrorLocal] = useState<string | null>(null)
 
+  const toast = useToast()
+
   const handleSaveRun = async () => {
     setSavingRun(true)
     setErrorLocal(null)
     try {
       await saveRun(id, note.trim())
+      toast.success('实验记录已保存，可在下方历史记录中查看与对比')
       setNoteOpen(false)
       setNote('')
       setRunRefreshKey((n) => n + 1)
     } catch (err) {
-      setErrorLocal(err instanceof Error ? err.message : '保存失败')
+      const message = err instanceof Error ? err.message : '保存失败'
+      setErrorLocal(message)
+      toast.error(message)
     } finally {
       setSavingRun(false)
     }
+  }
+
+  const handleSaveSpec = async () => {
+    await runner.save()
+    toast.success('当前参数已保存为新配置版本')
   }
 
   if (loading) {
@@ -134,7 +145,7 @@ export default function ExperimentRunnerPage() {
             <RotateCcw className="h-4 w-4" />
             重置
           </Button>
-          <Button size="sm" variant="outline" onClick={() => void runner.save()} disabled={busy}>
+          <Button size="sm" variant="outline" onClick={() => void handleSaveSpec()} disabled={busy}>
             <Save className="h-4 w-4" />
             保存配置
           </Button>

@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Modal } from '@/components/ui/modal'
+import { useToast } from '@/components/ui/toast'
 
 interface CreateProjectModalProps {
   open: boolean
@@ -15,6 +16,7 @@ interface CreateProjectModalProps {
 
 /** 新建项目弹窗。 */
 export function CreateProjectModal({ open, onClose, onCreated }: CreateProjectModalProps) {
+  const toast = useToast()
   const [name, setName] = useState('')
   const [type, setType] = useState('paper')
   const [submitting, setSubmitting] = useState(false)
@@ -41,6 +43,7 @@ export function CreateProjectModal({ open, onClose, onCreated }: CreateProjectMo
         type: type.trim() || 'paper',
         user_id: DEFAULT_USER_ID,
       })
+      toast.success('项目创建成功')
       onCreated()
       onClose()
     } catch (err) {

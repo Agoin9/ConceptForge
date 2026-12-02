@@ -17,7 +17,7 @@ const navGroups = [
 /** 左侧边栏：品牌 + 路由导航（/projects 前缀匹配，项目子页面同样高亮）。 */
 export function Sidebar() {
   return (
-    <aside className="flex w-64 shrink-0 flex-col border-r bg-sidebar text-sidebar-foreground">
+    <aside className="flex h-full w-64 shrink-0 flex-col border-r bg-sidebar text-sidebar-foreground">
       <div className="flex h-14 items-center gap-2.5 border-b px-5">
         <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
           <FlaskConical className="h-5 w-5" />

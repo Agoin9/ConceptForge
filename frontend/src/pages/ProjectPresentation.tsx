@@ -18,6 +18,7 @@ import { ExperimentEmbed } from '@/components/presentation/ExperimentEmbed'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useToast } from '@/components/ui/toast'
 import { cn } from '@/lib/utils'
 import type { PresentationRun, Project } from '@/types'
 
@@ -69,10 +70,15 @@ export default function ProjectPresentationPage() {
     }
   }
 
+  const toast = useToast()
+
   const handleExport = async () => {
     setExporting(true)
     try {
       await exportPresentation(project.id)
+      toast.success('讲解材料已导出为 Markdown')
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '导出失败')
     } finally {
       setExporting(false)
     }

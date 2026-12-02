@@ -189,7 +189,7 @@ export function GenerationPanel({ document, analysis, onCreated }: GenerationPan
         <p className="text-xs font-medium text-muted-foreground">
           参数确认（可修改默认值与范围）
         </p>
-        <div className="max-h-48 space-y-2 overflow-y-auto rounded-lg border p-3">
+        <div className="max-h-48 space-y-2 overflow-auto rounded-lg border p-3">
           {ues.parameters.map((param) => {
             const edit = edits[param.name] ?? { default: String(param.default ?? ''), min: param.min != null ? String(param.min) : '', max: param.max != null ? String(param.max) : '' }
             return (

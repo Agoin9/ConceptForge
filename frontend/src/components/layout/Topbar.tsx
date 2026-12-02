@@ -1,4 +1,4 @@
-import { ChevronRight, Moon, Sun, User } from 'lucide-react'
+import { ChevronRight, Menu, Moon, Sun, User } from 'lucide-react'
 import { Fragment } from 'react'
 import { useLocation } from 'react-router-dom'
 
@@ -8,7 +8,10 @@ import { useTheme } from '@/hooks/useTheme'
 const SUB_LABELS: Record<string, string> = {
   documents: '论文文档',
   experiments: '实验',
+  knowledge: '知识图谱',
   quizzes: '测验',
+  present: '组会讲解',
+  progress: '学习进度',
 }
 
 /** 根据路径生成面包屑：首页 › 项目 › 项目 #1 › 论文文档 */
@@ -28,15 +31,27 @@ function buildBreadcrumb(pathname: string): string[] {
   return labels
 }
 
-/** 顶部导航栏：面包屑 + 深浅色切换 + 用户占位。 */
-export function Topbar() {
+/** 顶部导航栏：移动端菜单 + 面包屑 + 深浅色切换 + 用户占位。 */
+export function Topbar({ onMenuClick }: { onMenuClick?: () => void }) {
   const { theme, toggleTheme } = useTheme()
   const { pathname } = useLocation()
   const crumbs = buildBreadcrumb(pathname)
 
   return (
-    <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b bg-background px-6">
-      <nav aria-label="面包屑" className="flex min-w-0 items-center gap-1.5 text-sm">
+    <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b bg-background px-4 md:px-6">
+      <div className="flex min-w-0 items-center gap-2">
+        {onMenuClick && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="md:hidden"
+            onClick={onMenuClick}
+            aria-label="打开菜单"
+          >
+            <Menu className="h-4 w-4" />
+          </Button>
+        )}
+        <nav aria-label="面包屑" className="flex min-w-0 items-center gap-1.5 text-sm">
         {crumbs.map((label, index) => (
           <Fragment key={`${label}-${index}`}>
             {index > 0 && (
@@ -53,7 +68,8 @@ export function Topbar() {
             </span>
           </Fragment>
         ))}
-      </nav>
+        </nav>
+      </div>
 
       <div className="flex shrink-0 items-center gap-2">
         <Button
