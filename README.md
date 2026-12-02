@@ -110,6 +110,10 @@ npx shadcn@latest add button card dialog ...
 | GET    | `/api/v1/projects/{project_id}` | 项目详情                                       |
 | PUT    | `/api/v1/projects/{project_id}` | 更新项目（`name` / `type`，至少提供一个）      |
 | DELETE | `/api/v1/projects/{project_id}` | 删除项目                                       |
+| POST   | `/api/v1/projects/{project_id}/documents` | 上传 PDF 论文（后台自动解析章节）       |
+| GET    | `/api/v1/projects/{project_id}/documents` | 项目文档列表（含解析状态）              |
+| GET    | `/api/v1/documents/{document_id}`         | 文档详情（解析状态轮询）                |
+| GET    | `/api/v1/documents/{document_id}/sections` | 章节列表（按标题层级拆分的结果）       |
 
 数据库共 10 张表（users、projects、documents、document_sections、concepts、concept_relations、experiments、experiment_specs、quizzes、questions），应用启动时自动建表；完整接口文档见 <http://127.0.0.1:8000/docs>。
 
@@ -120,12 +124,13 @@ npx shadcn@latest add button card dialog ...
 | `/`                      | 首页     | 统计卡片 + 最近项目                        |
 | `/projects`              | 项目列表 | 项目卡片网格，支持新建项目                 |
 | `/projects/:id`          | 项目详情 | 项目信息 + 概览/文档/实验/测验页签         |
-| `/projects/:id/documents` | 论文文档 | 文档上传与解析（功能开发中，占位空状态）   |
+| `/projects/:id/documents` | 论文文档 | PDF 拖拽上传、解析状态轮询、章节目录阅读   |
 | `/projects/:id/experiments` | 实验列表 | 交互式实验（功能开发中，占位空状态）       |
 | `/projects/:id/quizzes`  | 学习测验 | 概念测验（功能开发中，占位空状态）         |
 
 - 整体布局：左侧边栏 + 顶部导航栏（面包屑、深浅色切换）+ 内容区
 - 所有数据页面均包含：加载骨架屏、空状态、错误重试状态
+- 论文解析基于 PyPDF2 的启发式章节拆分（摘要/引言/方法/实验/结论等），仅支持含文本层的 PDF（扫描件请先 OCR）
 - 深浅色模式：顶栏太阳/月亮按钮切换，持久化到 localStorage，跟随系统初始值
 - 新建项目依赖后端 `users` 表存在 `id=1` 的用户（用户体系接入前的临时约定，见 `src/api/projects.ts`）
 

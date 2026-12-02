@@ -1,6 +1,6 @@
 import type { ApiResponse } from '@/types'
 
-const BASE_URL: string = import.meta.env.VITE_API_BASE_URL ?? '/api'
+export const BASE_URL: string = import.meta.env.VITE_API_BASE_URL ?? '/api'
 
 /** API 业务错误（后端统一响应中的非 200 code） */
 export class ApiError extends Error {

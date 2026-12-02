@@ -2,6 +2,7 @@
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
@@ -11,11 +12,14 @@ from fastapi.responses import JSONResponse
 from app.api.v1.router import api_router
 from app.config.settings import settings
 from app.models.database import create_db_and_tables
+from app.services.document import recover_interrupted_documents
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-    """应用生命周期：启动时初始化数据库表。"""
+    """应用生命周期：准备上传目录、恢复中断任务并初始化数据库表。"""
+    Path(settings.UPLOAD_DIR).mkdir(parents=True, exist_ok=True)
+    recover_interrupted_documents()
     create_db_and_tables()
     yield
 

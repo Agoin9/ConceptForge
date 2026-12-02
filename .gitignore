@@ -10,6 +10,7 @@ env/
 .ruff_cache/
 *.db
 *.sqlite3
+backend/uploads/
 
 # ===== Node / Vite =====
 node_modules/

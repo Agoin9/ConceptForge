@@ -15,6 +15,8 @@ class Settings(BaseSettings):
     APP_NAME: str = "ConceptForge API"
     API_V1_PREFIX: str = "/api/v1"
     DATABASE_URL: str = "sqlite:///./conceptforge.db"
+    UPLOAD_DIR: str = "uploads"
+    MAX_UPLOAD_SIZE: int = 50 * 1024 * 1024  # 上传大小上限（字节），默认 50MB
     CORS_ORIGINS: list[str] = [
         "http://localhost:5173",
         "http://127.0.0.1:5173",

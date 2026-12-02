@@ -24,3 +24,27 @@ export interface ProjectListData {
   page: number
   page_size: number
 }
+
+/** 文档解析状态 */
+export type DocumentStatus = 'pending' | 'processing' | 'success' | 'failed'
+
+/** 论文文档 */
+export interface PaperDocument {
+  id: number
+  project_id: number
+  filename: string
+  file_path: string
+  status: DocumentStatus
+  error_message: string | null
+  created_at: string
+}
+
+/** 文档章节 */
+export interface DocumentSection {
+  id: number
+  document_id: number
+  title: string
+  content: string
+  page_num: number
+  section_type: string
+}
