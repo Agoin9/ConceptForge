@@ -124,6 +124,8 @@ npx shadcn@latest add button card dialog ...
 | GET    | `/api/v1/projects/{project_id}/concepts/extraction` | 最新提取任务状态（轮询）           |
 | GET    | `/api/v1/projects/{project_id}/concepts` | 概念列表（含原文依据与页码）              |
 | GET    | `/api/v1/projects/{project_id}/concepts/relations` | 概念关系列表（含两端名称）          |
+| POST   | `/api/v1/documents/{document_id}/analysis` | 触发实验类型识别与可生成性分析（后台，DeepSeek 失败自动降级） |
+| GET    | `/api/v1/documents/{document_id}/analysis` | 最新分析报告（评分、缺失参数、简化标注） |
 
 数据库共 10 张表（users、projects、documents、document_sections、concepts、concept_relations、experiments、experiment_specs、quizzes、questions），应用启动时自动建表；完整接口文档见 <http://127.0.0.1:8000/docs>。
 
@@ -143,6 +145,7 @@ npx shadcn@latest add button card dialog ...
 - 所有数据页面均包含：加载骨架屏、空状态、错误重试状态
 - 论文解析基于 PyPDF2 的启发式章节拆分（摘要/引言/方法/实验/结论等），仅支持含文本层的 PDF（扫描件请先 OCR）
 - 概念提取优先调用 DeepSeek（需配置 `DEEPSEEK_API_KEY`），失败时自动降级为规则提取并在页面提示；所有概念均带原文依据（逐字校验，无法溯源的 AI 结果会被丢弃）与页码
+- 实验分析：AI 识别实验类型（UES 五选一）并评估可生成性（评分 0-100、可计算公式、缺失参数、需用户补充的信息）；条件不完整或评分过低时自动建议「简化原理实验」并标注；分析证据同样逐字溯源校验，失败时降级为规则分析
 - 深浅色模式：顶栏太阳/月亮按钮切换，持久化到 localStorage，跟随系统初始值
 - 新建项目依赖后端 `users` 表存在 `id=1` 的用户（用户体系接入前的临时约定，见 `src/api/projects.ts`）
 

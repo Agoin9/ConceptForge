@@ -12,6 +12,7 @@ from app.models.database import SessionLocal, create_db_and_tables, engine, get_
 from app.models.document import Document
 from app.models.document_section import DocumentSection
 from app.models.experiment import Experiment
+from app.models.experiment_analysis import ExperimentAnalysis
 from app.models.experiment_spec import ExperimentSpec
 from app.models.project import Project
 from app.models.question import Question
@@ -26,6 +27,7 @@ __all__ = [
     "Document",
     "DocumentSection",
     "Experiment",
+    "ExperimentAnalysis",
     "ExperimentSpec",
     "Project",
     "Question",
