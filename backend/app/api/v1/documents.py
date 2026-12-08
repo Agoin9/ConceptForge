@@ -1,5 +1,6 @@
-"""论文文档接口：上传、状态查询、章节列表。"""
+"""论文文档接口：上传、状态查询、章节列表 + 章节编辑/拆分/合并。"""
 
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -10,8 +11,15 @@ from sqlalchemy.orm import Session
 from app.config.settings import settings
 from app.models.database import get_db
 from app.models.document import Document
+from app.models.document_section import DocumentSection
 from app.models.project import Project
-from app.schemas.document import DocumentRead, DocumentSectionRead
+from app.schemas.document import (
+    DocumentRead,
+    DocumentSectionRead,
+    SectionMerge,
+    SectionSplit,
+    SectionUpdate,
+)
 from app.schemas.response import ApiResponse, success
 from app.services.document import (
     get_document_or_404,
@@ -114,3 +122,99 @@ def get_document(document_id: int, db: Session = Depends(get_db)) -> Any:
 def list_sections(document_id: int, db: Session = Depends(get_db)) -> Any:
     get_document_or_404(db, document_id)
     return success(list_document_sections(db, document_id))
+
+
+# ============ 章节手动编辑 / 拆分 / 合并（修订记录自动写入） ============
+
+
+def _mark_manual(section: DocumentSection) -> None:
+    section.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
+    section.updated_by = "manual"
+
+
+@documents_router.put(
+    "/{document_id}/sections/{section_id}",
+    response_model=ApiResponse[DocumentSectionRead],
+    summary="手动修订章节（标题/正文，记录修订时间与修订人）",
+)
+def update_section(
+    document_id: int, section_id: int, payload: SectionUpdate, db: Session = Depends(get_db)
+) -> Any:
+    get_document_or_404(db, document_id)
+    section = db.get(DocumentSection, section_id)
+    if section is None or section.document_id != document_id:
+        raise HTTPException(status_code=404, detail="章节不存在")
+    if payload.title is not None:
+        section.title = payload.title
+    if payload.content is not None:
+        section.content = payload.content
+    _mark_manual(section)
+    db.commit()
+    db.refresh(section)
+    return success(section)
+
+
+@documents_router.post(
+    "/{document_id}/sections/{section_id}/split",
+    response_model=ApiResponse[list[DocumentSectionRead]],
+    summary="拆分章节（在指定字符位置拆为两节）",
+)
+def split_section(
+    document_id: int, section_id: int, payload: SectionSplit, db: Session = Depends(get_db)
+) -> Any:
+    get_document_or_404(db, document_id)
+    section = db.get(DocumentSection, section_id)
+    if section is None or section.document_id != document_id:
+        raise HTTPException(status_code=404, detail="章节不存在")
+    content = section.content
+    if payload.position >= len(content):
+        raise HTTPException(status_code=422, detail="拆分位置超出正文长度")
+    part_a = content[: payload.position].strip()
+    part_b = content[payload.position :].strip()
+    if not part_a or not part_b:
+        raise HTTPException(status_code=422, detail="拆分后存在空章节，请调整拆分位置")
+
+    section.content = part_a
+    _mark_manual(section)
+    new_section = DocumentSection(
+        document_id=document_id,
+        title=f"{section.title}（续）",
+        content=part_b,
+        page_num=section.page_num,
+        section_type=section.section_type,
+        updated_at=datetime.now(timezone.utc).replace(tzinfo=None),
+        updated_by="manual",
+    )
+    db.add(new_section)
+    db.commit()
+    db.refresh(section)
+    db.refresh(new_section)
+    return success([section, new_section])
+
+
+@documents_router.post(
+    "/{document_id}/sections/merge",
+    response_model=ApiResponse[DocumentSectionRead],
+    summary="合并相邻章节（a 在前，b 的内容并入 a）",
+)
+def merge_sections(
+    document_id: int, payload: SectionMerge, db: Session = Depends(get_db)
+) -> Any:
+    get_document_or_404(db, document_id)
+    section_a = db.get(DocumentSection, payload.section_a_id)
+    section_b = db.get(DocumentSection, payload.section_b_id)
+    if (
+        section_a is None
+        or section_b is None
+        or section_a.document_id != document_id
+        or section_b.document_id != document_id
+    ):
+        raise HTTPException(status_code=404, detail="章节不存在")
+    if section_a.id == section_b.id:
+        raise HTTPException(status_code=422, detail="不能合并同一章节")
+    section_a.content = f"{section_a.content}\n{section_b.content}".strip()
+    _mark_manual(section_a)
+    db.delete(section_b)
+    db.commit()
+    db.refresh(section_a)
+    return success(section_a)

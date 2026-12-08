@@ -49,6 +49,35 @@ class ExperimentConfirmRequest(BaseModel):
     ues: dict[str, Any] = Field(..., description="完整 UES 文档（须通过 Schema 校验）")
 
 
+class ExperimentUpdate(BaseModel):
+    """实验基础信息修订。"""
+
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+
+
+class SpecSaveRequest(BaseModel):
+    """保存手动修改后的实验配置（新版本，Schema 校验）。"""
+
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    ues: dict[str, Any] = Field(..., description="完整 UES 文档（须通过 Schema 校验）")
+    note: str = Field(default="", max_length=500)
+
+
+class SpecRollbackRequest(BaseModel):
+    """回退到历史版本。"""
+
+    version: int = Field(..., ge=1)
+
+
+class SpecVersionRead(BaseModel):
+    """配置版本记录（标注 AI 生成 / 人工修改）。"""
+
+    version: int
+    source: str
+    note: str | None = None
+    created_at: datetime | None = None
+
+
 class ExperimentVerificationRead(BaseModel):
     """验证任务响应（含报告）。"""
 
@@ -72,7 +101,14 @@ class RunCommand(BaseModel):
 
 
 class RunResult(BaseModel):
-    """执行结果：状态、中间结果、图表数据（vars/state）、日志。"""
+    """执行结果：状态、中间结果、图表数据（vars/state）、日志。
+
+    统一错误结构（所有实验一致）：
+    error 为友好中文提示；error_type 供前端分类展示
+    （param_error 参数非法 / index_error 下标越界 / compute_error 计算错误 /
+      sandbox_error 沙箱语法 / timeout_error 超时 / engine_error 引擎异常）；
+    error_step 定位出错的计算步骤。
+    """
 
     status: str
     iteration: int
@@ -83,6 +119,8 @@ class RunResult(BaseModel):
     log: list[str] = Field(default_factory=list)
     loss_exploded: bool = False
     error: str | None = None
+    error_type: str | None = None
+    error_step: str | None = None
 
 
 class ExperimentRunCreate(BaseModel):

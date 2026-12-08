@@ -1,7 +1,7 @@
 {
   "$defs": {
     "AssumptionSpec": {
-      "description": "简化假设说明。",
+      "description": "简化假设说明。\n\nsource_type 三态区分实验条件的来源：\n- paper：论文原文信息（有原文依据支撑）\n- ai：AI 推断（AI 补全的实验条件，默认值，兼容旧数据）\n- human：人为补充（用户手动添加的条件）",
       "properties": {
         "statement": {
           "description": "假设内容",
@@ -23,6 +23,13 @@
           "default": null,
           "description": "假设对结论的影响",
           "title": "Impact"
+        },
+        "source_type": {
+          "default": "ai",
+          "description": "来源：paper 论文原文 / ai AI推断 / human 人为补充",
+          "pattern": "^(paper|ai|human)$",
+          "title": "Source Type",
+          "type": "string"
         }
       },
       "required": [

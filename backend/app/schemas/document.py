@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class DocumentRead(BaseModel):
@@ -28,5 +28,27 @@ class DocumentSectionRead(BaseModel):
     content: str
     page_num: int
     section_type: str
+    updated_at: datetime | None = None
+    updated_by: str | None = None
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class SectionUpdate(BaseModel):
+    """手动修订章节（标题/正文，修订记录自动写入）。"""
+
+    title: str | None = Field(default=None, min_length=1, max_length=255)
+    content: str | None = Field(default=None, max_length=100000)
+
+
+class SectionSplit(BaseModel):
+    """拆分章节：在 position 字符处拆为两节。"""
+
+    position: int = Field(..., ge=1)
+
+
+class SectionMerge(BaseModel):
+    """合并相邻章节：a 在前，b 在后。"""
+
+    section_a_id: int = Field(..., gt=0)
+    section_b_id: int = Field(..., gt=0)

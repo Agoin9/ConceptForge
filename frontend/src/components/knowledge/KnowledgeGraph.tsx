@@ -1,8 +1,9 @@
 import * as echarts from 'echarts'
-import { Network, Search } from 'lucide-react'
+import { Network, Search, Spline } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { EmptyState } from '@/components/common/EmptyState'
+import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import type { Concept, ConceptRelation } from '@/types'
 
@@ -136,13 +137,32 @@ interface KnowledgeGraphProps {
   concepts: Concept[]
   relations: ConceptRelation[]
   onSelect: (concept: Concept | null) => void
+  /** 右键节点 */
+  onNodeContextMenu?: (concept: Concept, position: { x: number; y: number }) => void
+  /** 右键空白处 */
+  onBlankContextMenu?: (position: { x: number; y: number }) => void
+  /** 连线模式选中两个节点后回调（创建关系） */
+  onConnectPair?: (source: Concept, target: Concept) => void
 }
 
-/** ECharts 力导向关系图：拖拽、缩放、节点搜索与点击选中。 */
-export function KnowledgeGraph({ concepts, relations, onSelect }: KnowledgeGraphProps) {
+/** ECharts 力导向关系图：拖拽、缩放、节点搜索、右键菜单与连线模式。 */
+export function KnowledgeGraph({
+  concepts,
+  relations,
+  onSelect,
+  onNodeContextMenu,
+  onBlankContextMenu,
+  onConnectPair,
+}: KnowledgeGraphProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const chartRef = useRef<echarts.ECharts | null>(null)
   const [searchText, setSearchText] = useState('')
+  const [connectMode, setConnectMode] = useState(false)
+  const [pendingSource, setPendingSource] = useState<Concept | null>(null)
+  const connectModeRef = useRef(false)
+  const pendingRef = useRef<Concept | null>(null)
+  connectModeRef.current = connectMode
+  pendingRef.current = pendingSource
 
   const matches = useMemo(() => {
     const query = searchText.trim().toLowerCase()
@@ -173,12 +193,46 @@ export function KnowledgeGraph({ concepts, relations, onSelect }: KnowledgeGraph
     const handleClick = (params: unknown) => {
       const p = params as { dataType?: string; data?: { id?: string } }
       if (p.dataType !== 'node' || !p.data?.id) return
-      const id = Number(p.data.id)
-      onSelect(concepts.find((concept) => concept.id === id) ?? null)
+      const concept = concepts.find((item) => item.id === Number(p.data?.id))
+      if (!concept) return
+      if (connectModeRef.current && onConnectPair) {
+        // 连线模式：先选源节点，再选目标节点 → 回调创建关系
+        if (!pendingRef.current) {
+          setPendingSource(concept)
+        } else {
+          onConnectPair(pendingRef.current, concept)
+          setPendingSource(null)
+        }
+        return
+      }
+      onSelect(concept)
+    }
+    const handleContextMenu = (params: unknown) => {
+      const p = params as {
+        dataType?: string
+        data?: { id?: string }
+        event?: { event?: MouseEvent }
+      }
+      const mouse = p.event?.event
+      const position = mouse ? { x: mouse.clientX, y: mouse.clientY } : { x: 0, y: 0 }
+      if (p.dataType === 'node' && p.data?.id && onNodeContextMenu) {
+        const concept = concepts.find((item) => item.id === Number(p.data?.id))
+        if (concept) onNodeContextMenu(concept, position)
+      }
     }
     chart.off('click')
     chart.on('click', handleClick)
-  }, [concepts, relations, searchText, onSelect])
+    chart.off('contextmenu')
+    chart.on('contextmenu', handleContextMenu)
+    chart.getZr().off('contextmenu')
+    chart.getZr().on('contextmenu', (event: unknown) => {
+      const zrEvent = event as { target?: unknown; event?: MouseEvent }
+      if (zrEvent.target === undefined && onBlankContextMenu) {
+        const mouse = zrEvent.event
+        onBlankContextMenu(mouse ? { x: mouse.clientX, y: mouse.clientY } : { x: 0, y: 0 })
+      }
+    })
+  }, [concepts, relations, searchText, onSelect, onNodeContextMenu, onBlankContextMenu, onConnectPair])
 
   if (concepts.length === 0) {
     return (
@@ -191,8 +245,30 @@ export function KnowledgeGraph({ concepts, relations, onSelect }: KnowledgeGraph
   }
 
   return (
-    <div className="rounded-xl border bg-card">
+    <div
+      className="rounded-xl border bg-card"
+      onContextMenu={(event) => event.preventDefault()}
+    >
       <div className="flex flex-wrap items-center gap-2 border-b p-3">
+        <Button
+          size="sm"
+          variant={connectMode ? 'default' : 'outline'}
+          onClick={() => {
+            setConnectMode((prev) => !prev)
+            setPendingSource(null)
+          }}
+          title="连线模式：依次点击两个节点创建关系"
+        >
+          <Spline className="h-3.5 w-3.5" />
+          连线模式{connectMode ? '（开）' : ''}
+        </Button>
+        {connectMode && (
+          <p className="text-xs text-muted-foreground">
+            {pendingSource
+              ? `已选起点「${pendingSource.name}」，请点击目标节点`
+              : '请点击第一个节点（关系起点）'}
+          </p>
+        )}
         <div className="relative w-64 max-w-full">
           <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input

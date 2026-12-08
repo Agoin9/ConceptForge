@@ -11,21 +11,26 @@ class DeepSeekError(Exception):
     """DeepSeek API 调用失败。"""
 
 
-def chat_json(system_prompt: str, user_content: str) -> str:
-    """调用 DeepSeek chat/completions，返回助手消息文本。"""
+def chat_json(system_prompt: str, user_content: str, json_mode: bool = True) -> str:
+    """调用 DeepSeek chat/completions，返回助手消息文本。
+
+    json_mode=True 时开启 JSON 输出模式——注意 DeepSeek 要求此时 Prompt
+    必须包含 "json" 字样；非 JSON 用途请传 json_mode=False。
+    """
     if not settings.DEEPSEEK_API_KEY:
         raise DeepSeekError("未配置 DEEPSEEK_API_KEY")
 
-    payload = {
+    payload: dict = {
         "model": settings.DEEPSEEK_MODEL,
         "messages": [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_content},
         ],
         "temperature": 0.2,
-        "response_format": {"type": "json_object"},
         "stream": False,
     }
+    if json_mode:
+        payload["response_format"] = {"type": "json_object"}
     url = f"{settings.DEEPSEEK_BASE_URL.rstrip('/')}/chat/completions"
     request = urllib.request.Request(
         url,

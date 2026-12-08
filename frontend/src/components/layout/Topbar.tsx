@@ -8,10 +8,25 @@ import { useTheme } from '@/hooks/useTheme'
 const SUB_LABELS: Record<string, string> = {
   documents: '论文文档',
   experiments: '实验',
+  comparison: '对比实验',
   knowledge: '知识图谱',
   quizzes: '测验',
   present: '组会讲解',
   progress: '学习进度',
+}
+
+const TOP_LABELS: Record<string, string> = {
+  library: '论文知识库',
+  parse: 'AI 论文解析',
+  graph: '研究知识图谱',
+  generate: '实验生成',
+  records: '实验记录',
+  compare: '实验对比分析',
+  insights: 'AI 创新点探索',
+  recommend: '文献关联推荐',
+  report: '科研报告',
+  settings: '系统设置',
+  help: '使用帮助',
 }
 
 /** 根据路径生成面包屑：首页 › 项目 › 项目 #1 › 论文文档 */
@@ -26,7 +41,7 @@ function buildBreadcrumb(pathname: string): string[] {
       if (segments[2] && SUB_LABELS[segments[2]]) labels.push(SUB_LABELS[segments[2]])
     }
   } else {
-    labels.push(segments[0])
+    labels.push(TOP_LABELS[segments[0]] ?? segments[0])
   }
   return labels
 }

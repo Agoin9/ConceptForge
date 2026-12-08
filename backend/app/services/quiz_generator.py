@@ -15,13 +15,14 @@ SYSTEM_PROMPT = (
     "生成 5-10 道题，覆盖五种题型：\n"
     "- single_choice 单选题\n- multiple_choice 多选题\n- true_false 判断题\n"
     "- fill_blank 填空题\n- param_prediction 参数预测题（结合实验参数，答案是数值）\n\n"
-    "输出 JSON 数组，每题格式：\n"
-    '{"question_type": "...", "content": "题干", '
+    "输出 JSON 对象：\n"
+    '{"questions": [{"question_type": "...", "content": "题干", '
     '"options": ["A. 选项1", "B. 选项2", ...], '
     '"answer": "标准答案", "explanation": "解析（说明为什么）", '
     '"concept_name": "对应概念名（必须来自概念列表）", '
     '"source_quote": "原文依据（逐字摘自概念来源，可为空字符串）", '
-    '"page_num": 页码（可为 null）, "experiment_id": 关联实验 id（可为 null）}\n\n'
+    '"page_num": 页码（可为 null）, "experiment_id": 关联实验 id（可为 null）}]}\n'
+    "（注意：顶层必须是对象，题目数组放在 questions 键下）\n\n"
     "答案格式约定：\n"
     "- single_choice：选项字母，如 \"A\"\n"
     "- multiple_choice：字母数组，如 [\"A\", \"C\"]\n"
@@ -57,22 +58,25 @@ def _experiment_context(experiments: list) -> str:
     )
 
 
-def generate_questions(concepts: list, experiments: list) -> tuple[str, list[dict]]:
-    """生成题目：优先 DeepSeek，失败降级。返回 (method, questions)。"""
+def generate_questions(concepts: list, experiments: list) -> tuple[str, str | None, list[dict]]:
+    """生成题目：优先 DeepSeek，失败降级。返回 (method, note, questions)。"""
     try:
         raw = deepseek.chat_json(
             SYSTEM_PROMPT,
             f"【概念列表】\n{_concept_context(concepts)}\n\n【实验列表】\n{_experiment_context(experiments)}",
         )
         data = parse_ai_result(raw)
-        if not isinstance(data, list):
-            raise ValueError("AI 输出应为数组")
-        questions = _normalize_questions(data, concepts, experiments)
+        # 兼容两种情况：{"questions": [...]} 或直接的数组
+        items = data.get("questions") if isinstance(data, dict) else data
+        if not isinstance(items, list):
+            raise ValueError("AI 输出缺少 questions 数组")
+        questions = _normalize_questions(items, concepts, experiments)
         if not questions:
             raise ValueError("AI 未生成有效题目")
-        return "deepseek", questions
+        return "deepseek", None, questions
     except Exception as exc:  # noqa: BLE001
-        return "fallback", _fallback_questions(concepts, experiments)
+        note = f"DeepSeek 生成失败，已降级为规则出题：{exc}"
+        return "fallback", note, _fallback_questions(concepts, experiments)
 
 
 def _normalize_questions(raw_items: list, concepts: list, experiments: list) -> list[dict]:

@@ -47,6 +47,8 @@ export interface DocumentSection {
   content: string
   page_num: number
   section_type: string
+  updated_at: string | null
+  updated_by: string | null
 }
 
 /** 概念类别 */
@@ -69,6 +71,9 @@ export interface Concept {
   page_num: number
   source_section_id: number | null
   source_section_title: string | null
+  source_type: 'ai' | 'manual'
+  updated_at: string | null
+  updated_by: string | null
 }
 
 /** 概念关系 */
@@ -220,6 +225,14 @@ export interface VerificationRun {
   created_at: string
 }
 
+export type ExperimentErrorType =
+  | 'param_error'
+  | 'index_error'
+  | 'compute_error'
+  | 'sandbox_error'
+  | 'timeout_error'
+  | 'engine_error'
+
 export interface RunResult {
   status: string
   iteration: number
@@ -230,6 +243,8 @@ export interface RunResult {
   log: string[]
   loss_exploded: boolean
   error: string | null
+  error_type: ExperimentErrorType | null
+  error_step: string | null
 }
 
 export interface AnalysisRun {
@@ -393,6 +408,155 @@ export interface PresentationRun {
   status: ExtractionStatus
   method: 'deepseek' | 'fallback'
   script: PresentationScript | null
+  error_message: string | null
+  created_at: string
+}
+
+// ===== 平台级功能类型 =====
+
+export interface LibraryDocumentInfo {
+  id: number
+  filename: string
+  status: string
+  created_at: string
+  project_id: number
+  project_name: string
+  section_count: number
+  concept_count: number
+}
+
+export interface LibrarySearchResultInfo {
+  query: string
+  documents: LibraryDocumentInfo[]
+  concepts: {
+    id: number
+    name: string
+    concept_type: string
+    definition: string | null
+    page_num: number
+    project_id: number
+    project_name: string
+  }[]
+}
+
+export interface RecordInfo {
+  id: number
+  experiment_id: number
+  experiment_name: string
+  experiment_type: string
+  project_id: number
+  project_name: string
+  note: string
+  params: Record<string, unknown>
+  result: {
+    status: string
+    iteration: number
+    converged: boolean
+    state: Record<string, unknown>
+    loss_exploded: boolean
+    error: string | null
+  }
+  created_at: string
+}
+
+export interface CompareMultiResult {
+  runs: RecordInfo[]
+  params_diff: { key: string; values: Record<string, unknown> }[]
+  metrics: { key: string; values: Record<string, unknown> }[]
+  series: { run_id: number; note: string; name: string; data: number[] }[]
+}
+
+export interface RecommendPairInfo {
+  doc_a_id: number
+  doc_a_name: string
+  doc_a_project: string
+  doc_b_id: number
+  doc_b_name: string
+  doc_b_project: string
+  shared_concepts: string[]
+  overlap_score: number
+}
+
+export interface GraphOverview {
+  nodes: {
+    id: number
+    name: string
+    concept_type: string
+    project_id: number
+    project_name: string
+  }[]
+  edges: { source: number; target: number; relation_type: string }[]
+}
+
+export interface DeepSeekStatusInfo {
+  configured: boolean
+  key_hint: string | null
+  base_url: string
+  model: string
+}
+
+export interface ReportRun {
+  id: number
+  project_id: number
+  status: ExtractionStatus
+  method: 'deepseek' | 'fallback'
+  report: {
+    title?: string
+    summary?: string
+    conclusions?: string[]
+    limitations?: string[]
+    experiments?: { id: number; name: string; type: string; status: string }[]
+    records?: Record<string, unknown>[]
+    evidence?: { quote: string; page_num: number | null }[]
+    assumptions?: { statement: string; source_type?: string }[]
+  } | null
+  error_message: string | null
+  created_at: string
+}
+
+export interface ComparisonAlignment {
+  unified_metrics: string[]
+  papers: {
+    slug: string
+    document_id: number
+    name?: string
+    method_summary?: string
+    key_params?: { name: string; role?: string }[]
+    evidence: { quote: string; page_num: number; source?: string | null }[]
+  }[]
+  unified_conditions: string[]
+  inherent_differences: string[]
+  fairness_note?: string
+}
+
+export interface ComparisonRun {
+  id: number
+  project_id: number
+  status: ExtractionStatus
+  method: 'deepseek' | 'fallback'
+  document_ids: number[]
+  experiment_id: number | null
+  alignment: ComparisonAlignment | null
+  ues: UESDocument | null
+  error_message: string | null
+  created_at: string
+}
+
+export interface InsightRun {
+  id: number
+  project_id: number
+  status: ExtractionStatus
+  method: 'deepseek' | 'fallback'
+  result: {
+    limitations?: { statement: string; basis?: string }[]
+    hypotheses?: { statement: string; rationale?: string; expected_effect?: string }[]
+    suggested_experiments?: {
+      title: string
+      description?: string
+      param_changes?: Record<string, unknown>
+      based_on_experiment?: string | null
+    }[]
+  } | null
   error_message: string | null
   created_at: string
 }

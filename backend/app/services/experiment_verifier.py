@@ -23,10 +23,12 @@ def _normalize(text: str) -> str:
 
 
 def _known_names(ues: dict[str, Any]) -> set[str]:
+    """全部可绑定的变量名：参数 + 输入 + 状态 + 计算步骤输出。"""
     names = {p.get("name") for p in ues.get("parameters", [])}
     names |= {i.get("name") for i in ues.get("inputs", [])}
     names |= {s.get("name") for s in ues.get("state", [])}
-    names |= {c.get("name") for c in ues.get("computation", [])}
+    for step in ues.get("computation", []):
+        names |= set(step.get("outputs") or [])
     return {n for n in names if n}
 
 

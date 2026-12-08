@@ -3,29 +3,34 @@ import {
   BookmarkPlus,
   Loader2,
   Pause,
+  Pencil,
   Play,
   Save,
   StepForward,
   RotateCcw,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 
-import { saveRun } from '@/api/experiments'
+import { listSpecVersions, rollbackSpec, saveRun } from '@/api/experiments'
 import { ErrorState } from '@/components/common/ErrorState'
 import { EmptyState } from '@/components/common/EmptyState'
 import { ChartArea } from '@/components/experiments/ChartArea'
+import { ConfigEditor } from '@/components/experiments/ConfigEditor'
+import { ExperimentError } from '@/components/experiments/ExperimentError'
 import { ExplanationPanel } from '@/components/experiments/ExplanationPanel'
 import { LevelBadge } from '@/components/experiments/LevelBadge'
 import { ParamControls } from '@/components/experiments/ParamControls'
 import { ResultsPanel } from '@/components/experiments/ResultsPanel'
 import { RunHistory } from '@/components/experiments/RunHistory'
 import { Button } from '@/components/ui/button'
+import { ConfirmModal } from '@/components/ui/ConfirmModal'
 import { Input } from '@/components/ui/input'
 import { Modal } from '@/components/ui/modal'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useToast } from '@/components/ui/toast'
 import { useExperimentRunner } from '@/hooks/useExperimentRunner'
+import type { SpecVersion } from '@/api/experiments'
 
 /**
  * 通用实验渲染引擎：四区域布局（参数控制 | 可视化 | AI 讲解 | 结果），
@@ -44,7 +49,37 @@ export default function ExperimentRunnerPage() {
   const [runRefreshKey, setRunRefreshKey] = useState(0)
   const [errorLocal, setErrorLocal] = useState<string | null>(null)
 
+  // 配置编辑与版本管理
+  const [configOpen, setConfigOpen] = useState(false)
+  const [versions, setVersions] = useState<SpecVersion[]>([])
+  const [rollbackTarget, setRollbackTarget] = useState<number | null>(null)
+
   const toast = useToast()
+
+  const loadVersions = useCallback(async () => {
+    try {
+      setVersions(await listSpecVersions(id))
+    } catch {
+      setVersions([])
+    }
+  }, [id])
+
+  useEffect(() => {
+    if (id > 0) void loadVersions()
+  }, [id, loadVersions])
+
+  const handleRollback = async () => {
+    if (rollbackTarget === null) return
+    try {
+      await rollbackSpec(id, rollbackTarget)
+      toast.success(`已回退到版本 ${rollbackTarget}`)
+      setRollbackTarget(null)
+      void loadVersions()
+      await runner.refresh()
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '回退失败')
+    }
+  }
 
   const handleSaveRun = async () => {
     setSavingRun(true)
@@ -73,7 +108,7 @@ export default function ExperimentRunnerPage() {
     return (
       <div className="space-y-4">
         <Skeleton className="h-10 w-full" />
-        <Skeleton className="h-[480px] w-full" />
+        <Skeleton className="h-120 w-full" />
       </div>
     )
   }
@@ -153,6 +188,28 @@ export default function ExperimentRunnerPage() {
             <BookmarkPlus className="h-4 w-4" />
             保存实验
           </Button>
+          <Button size="sm" variant="outline" onClick={() => setConfigOpen(true)} disabled={busy}>
+            <Pencil className="h-4 w-4" />
+            编辑配置
+          </Button>
+          {/* 版本切换下拉框 */}
+          <select
+            value=""
+            onChange={(event) => {
+              const version = Number(event.target.value)
+              if (version > 0) setRollbackTarget(version)
+            }}
+            className="flex h-8 rounded-md border border-input bg-transparent px-2 text-xs shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            title="回退到历史版本"
+          >
+            <option value="">版本（回退）</option>
+            {versions.map((version) => (
+              <option key={version.version} value={version.version}>
+                v{version.version} · {version.source === 'manual' ? '人工修改' : 'AI 生成'}
+                {version.note ? ` · ${version.note.slice(0, 12)}` : ''}
+              </option>
+            ))}
+          </select>
         </div>
       </div>
 
@@ -188,7 +245,11 @@ export default function ExperimentRunnerPage() {
       </Modal>
 
       {error && (
-        <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>
+        <ExperimentError
+          error={error}
+          errorType={result?.error_type ?? null}
+          errorStep={result?.error_step ?? null}
+        />
       )}
 
       {/* 三区域主体：参数控制 | 可视化 | AI 讲解 */}
@@ -232,6 +293,29 @@ export default function ExperimentRunnerPage() {
         experimentId={experiment.id}
         onLoadConfig={runner.applyConfig}
         refreshKey={runRefreshKey}
+      />
+
+      {/* 配置编辑器 */}
+      {configOpen && (
+        <ConfigEditor
+          open
+          onClose={() => setConfigOpen(false)}
+          experiment={experiment}
+          onSaved={() => {
+            void runner.refresh()
+            void loadVersions()
+          }}
+        />
+      )}
+
+      {/* 版本回退确认 */}
+      <ConfirmModal
+        open={rollbackTarget !== null}
+        onClose={() => setRollbackTarget(null)}
+        title="回退版本"
+        description={`确定回退到版本 ${rollbackTarget}？当前配置将保存为历史版本，回退后的配置会生成一个新版本。`}
+        confirmText="确认回退"
+        onConfirm={() => void handleRollback()}
       />
     </div>
   )

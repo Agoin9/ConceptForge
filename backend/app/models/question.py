@@ -38,6 +38,7 @@ class Question(Base):
     explanation: Mapped[str | None] = mapped_column(Text, nullable=True)
     source_quote: Mapped[str | None] = mapped_column(Text, nullable=True)
     page_num: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
 
     quiz: Mapped["Quiz"] = relationship(back_populates="questions")
     concept: Mapped[Optional["Concept"]] = relationship()

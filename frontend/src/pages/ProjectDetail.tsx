@@ -1,6 +1,7 @@
 import {
   FileText,
   FlaskConical,
+  GitCompareArrows,
   GraduationCap,
   LayoutDashboard,
   Network,
@@ -22,6 +23,7 @@ const tabs: { to: string; label: string; icon: LucideIcon; end?: boolean }[] = [
   { to: 'documents', label: '论文文档', icon: FileText },
   { to: 'knowledge', label: '知识图谱', icon: Network },
   { to: 'experiments', label: '实验', icon: FlaskConical },
+  { to: 'comparison', label: '对比实验', icon: GitCompareArrows },
   { to: 'quizzes', label: '测验', icon: GraduationCap },
   { to: 'present', label: '讲解', icon: Presentation },
 ]

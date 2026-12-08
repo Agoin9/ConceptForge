@@ -52,8 +52,23 @@ SYSTEM_PROMPT = (
 
 
 def normalize_text(text: str) -> str:
-    """把连续空白折叠为单个空格（用于原文匹配）。"""
+    """把连续空白折叠为单个空格（用于展示的原文片段）。"""
     return re.sub(r"\s+", " ", text).strip()
+
+
+# 全角 → 半角映射：中文 PDF 提取与 AI 引用常在全角标点上不一致
+_FULLWIDTH_MAP = str.maketrans(
+    {
+        "（": "(", "）": ")", "：": ":", "，": ",", "。": ".", "；": ";",
+        "！": "!", "？": "?", "“": '"', "”": '"', "‘": "'", "’": "'",
+        "－": "-", "．": ".", "、": ",", "％": "%", "＝": "=",
+    }
+)
+
+
+def normalize_strict(text: str) -> str:
+    """严格归一化用于匹配：去全部空白 + 全角转半角 + 忽略大小写。"""
+    return re.sub(r"\s+", "", text).translate(_FULLWIDTH_MAP).lower()
 
 
 def select_sections(sections: list[DocumentSection]) -> list[DocumentSection]:
@@ -105,19 +120,39 @@ def parse_ai_result(raw: str) -> dict[str, Any]:
 def locate_quote(
     quote: str, sections: list[DocumentSection], page_map: dict[int, str]
 ) -> tuple[str, int | None, int | None] | None:
-    """在原文中定位引用，返回 (逐字片段, 页码, 章节 id)。找不到返回 None。"""
-    q = normalize_text(quote)
+    """在原文中定位引用，返回 (逐字片段, 页码, 章节 id)。找不到返回 None。
+
+    匹配策略（对中文 PDF 与 AI 引用漂移鲁棒）：
+    1. 严格归一化（去空白/全角转半角/忽略大小写）后整体包含匹配；
+    2. 整体匹配失败时，尝试 quote 的 20 字符切片做部分匹配，
+       返回原文中真实存在的片段（保证证据逐字可溯源）。
+    """
+    q = normalize_strict(quote)
     if len(q) < MIN_QUOTE_LEN:
         return None
+
+    def _find_page(snippet_strict: str) -> int | None:
+        return next(
+            (p for p in sorted(page_map) if snippet_strict in normalize_strict(page_map[p])),
+            None,
+        )
+
     for section in sections:
-        if q in normalize_text(section.content):
-            page = next(
-                (p for p in sorted(page_map) if q in normalize_text(page_map[p])), None
-            )
-            return q, page or section.page_num, section.id
+        strict_content = normalize_strict(section.content)
+        if q in strict_content:
+            return normalize_text(quote), _find_page(q) or section.page_num, section.id
+
+    # 部分匹配兜底：AI 可能在引用前后拼接了额外文字
+    if len(q) >= 30:
+        for start in range(0, len(q) - 19, 10):
+            snippet = q[start : start + 20]
+            for section in sections:
+                if snippet in normalize_strict(section.content):
+                    return snippet, _find_page(snippet) or section.page_num, section.id
+
     for page in sorted(page_map):
-        if q in normalize_text(page_map[page]):
-            return q, page, None
+        if q in normalize_strict(page_map[page]):
+            return normalize_text(quote), page, None
     return None
 
 

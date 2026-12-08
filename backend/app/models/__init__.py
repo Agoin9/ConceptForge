@@ -5,6 +5,7 @@
 """
 
 from app.models.base import Base
+from app.models.comparison_benchmark import ComparisonBenchmark
 from app.models.concept import Concept
 from app.models.concept_extraction import ConceptExtraction
 from app.models.concept_relation import ConceptRelation
@@ -17,7 +18,9 @@ from app.models.experiment_generation import ExperimentGeneration
 from app.models.experiment_run import ExperimentRun
 from app.models.experiment_spec import ExperimentSpec
 from app.models.experiment_verification import ExperimentVerification
+from app.models.insight import Insight
 from app.models.presentation import Presentation
+from app.models.research_report import ResearchReport
 from app.models.project import Project
 from app.models.question import Question
 from app.models.quiz import Quiz
@@ -26,6 +29,7 @@ from app.models.user import User
 
 __all__ = [
     "Base",
+    "ComparisonBenchmark",
     "Concept",
     "ConceptExtraction",
     "ConceptRelation",
@@ -37,7 +41,9 @@ __all__ = [
     "ExperimentRun",
     "ExperimentSpec",
     "ExperimentVerification",
+    "Insight",
     "Presentation",
+    "ResearchReport",
     "Project",
     "Question",
     "Quiz",

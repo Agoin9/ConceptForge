@@ -115,3 +115,46 @@ export function compareRuns(runIdA: number, runIdB: number): Promise<CompareResu
     body: JSON.stringify({ run_id_a: runIdA, run_id_b: runIdB }),
   })
 }
+
+// ===== 实验配置编辑与版本管理 =====
+
+export interface SpecVersion {
+  version: number
+  source: 'ai' | 'manual'
+  note: string | null
+  created_at: string | null
+}
+
+/** 修订实验名称 */
+export function updateExperiment(experimentId: number, name: string): Promise<ExperimentDetail> {
+  return request<ExperimentDetail>(`/v1/experiments/${experimentId}`, {
+    method: 'PUT',
+    body: JSON.stringify({ name }),
+  })
+}
+
+/** 保存手动修改后的配置（Schema 校验，新版本） */
+export function saveSpec(
+  experimentId: number,
+  ues: UESDocument,
+  note: string,
+  name?: string,
+): Promise<ExperimentDetail> {
+  return request<ExperimentDetail>(`/v1/experiments/${experimentId}/spec/save`, {
+    method: 'POST',
+    body: JSON.stringify({ name: name ?? undefined, ues, note }),
+  })
+}
+
+/** 回退到历史版本 */
+export function rollbackSpec(experimentId: number, version: number): Promise<ExperimentDetail> {
+  return request<ExperimentDetail>(`/v1/experiments/${experimentId}/spec/rollback`, {
+    method: 'POST',
+    body: JSON.stringify({ version }),
+  })
+}
+
+/** 配置版本列表 */
+export function listSpecVersions(experimentId: number): Promise<SpecVersion[]> {
+  return request<SpecVersion[]>(`/v1/experiments/${experimentId}/versions`)
+}

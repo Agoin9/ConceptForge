@@ -15,7 +15,10 @@ import math
 import random as _random
 from typing import Any
 
-MAX_BUDGET = 10000
+# 步数预算：防止死循环的软性保护。
+# 注意：合法的双重循环（如 21 关节 × 768 锚点 ≈ 1.6 万次迭代）很常见，
+# 预算需足够宽松；真正的硬保护是 engine 的 10 秒进程超时。
+MAX_BUDGET = 500000
 
 
 class SandboxError(Exception):

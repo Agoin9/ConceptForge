@@ -4,11 +4,13 @@ from typing import Any
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from pydantic import ValidationError
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.database import get_db
 from app.models.experiment import Experiment
 from app.models.experiment_generation import ExperimentGeneration
+from app.models.experiment_spec import ExperimentSpec
 from app.models.experiment_verification import ExperimentVerification
 from app.models.project import Project
 from app.schemas.experiment import (
@@ -20,9 +22,13 @@ from app.schemas.experiment import (
     ExperimentRead,
     ExperimentRunCreate,
     ExperimentRunRead,
+    ExperimentUpdate,
     ExperimentVerificationRead,
     RunCommand,
     RunResult,
+    SpecRollbackRequest,
+    SpecSaveRequest,
+    SpecVersionRead,
 )
 from app.schemas.response import ApiResponse, success
 from app.schemas.ues import UESDocument
@@ -157,6 +163,106 @@ def get_experiment(experiment_id: int, db: Session = Depends(get_db)) -> Any:
     if experiment is None:
         raise HTTPException(status_code=404, detail="实验不存在")
     return success(_experiment_detail(db, experiment))
+
+
+@router.put(
+    "/experiments/{experiment_id}",
+    response_model=ApiResponse[ExperimentDetail],
+    summary="修订实验基础信息（名称）",
+)
+def update_experiment(
+    experiment_id: int, payload: ExperimentUpdate, db: Session = Depends(get_db)
+) -> Any:
+    experiment = db.get(Experiment, experiment_id)
+    if experiment is None:
+        raise HTTPException(status_code=404, detail="实验不存在")
+    if payload.name:
+        experiment.name = payload.name
+        db.commit()
+        db.refresh(experiment)
+    return success(_experiment_detail(db, experiment))
+
+
+@router.post(
+    "/experiments/{experiment_id}/spec/save",
+    response_model=ApiResponse[ExperimentDetail],
+    summary="保存手动修改后的配置（Schema 校验，生成新版本，标注人工修改）",
+)
+def save_spec(
+    experiment_id: int, payload: SpecSaveRequest, db: Session = Depends(get_db)
+) -> Any:
+    experiment = db.get(Experiment, experiment_id)
+    if experiment is None:
+        raise HTTPException(status_code=404, detail="实验不存在")
+    try:
+        ues = UESDocument.model_validate(payload.ues)
+    except ValidationError as exc:
+        errors = [
+            f"{'.'.join(str(p) for p in e['loc'])}: {e['msg']}"
+            for e in exc.errors()[:10]
+        ]
+        raise HTTPException(
+            status_code=422, detail=f"UES 校验失败：{'；'.join(errors)}"
+        ) from exc
+
+    if payload.name:
+        experiment.name = payload.name
+    new_spec = experiment_service.save_manual_spec(
+        db, experiment_id, ues.model_dump(), payload.note or "人工修改"
+    )
+    db.refresh(experiment)
+    return success(_experiment_detail(db, experiment))
+
+
+@router.post(
+    "/experiments/{experiment_id}/spec/rollback",
+    response_model=ApiResponse[ExperimentDetail],
+    summary="回退到历史版本（复制旧配置为新版本，标注人工修改）",
+)
+def rollback_spec(
+    experiment_id: int, payload: SpecRollbackRequest, db: Session = Depends(get_db)
+) -> Any:
+    experiment = db.get(Experiment, experiment_id)
+    if experiment is None:
+        raise HTTPException(status_code=404, detail="实验不存在")
+    target = db.scalars(
+        select(ExperimentSpec).where(
+            ExperimentSpec.experiment_id == experiment_id,
+            ExperimentSpec.version == payload.version,
+        )
+    ).first()
+    if target is None:
+        raise HTTPException(status_code=404, detail=f"版本 {payload.version} 不存在")
+    new_spec = experiment_service.save_manual_spec(
+        db, experiment_id, target.spec_json, f"回退到版本 {payload.version}"
+    )
+    return success(_experiment_detail(db, experiment))
+
+
+@router.get(
+    "/experiments/{experiment_id}/versions",
+    response_model=ApiResponse[list[SpecVersionRead]],
+    summary="配置版本列表（AI 生成 / 人工修改标注）",
+)
+def list_versions(experiment_id: int, db: Session = Depends(get_db)) -> Any:
+    if db.get(Experiment, experiment_id) is None:
+        raise HTTPException(status_code=404, detail="实验不存在")
+    specs = db.scalars(
+        select(ExperimentSpec)
+        .where(ExperimentSpec.experiment_id == experiment_id)
+        .order_by(ExperimentSpec.version.desc())
+    ).all()
+    return success(
+        [
+            SpecVersionRead(
+                version=spec.version,
+                source=spec.source,
+                note=spec.note,
+                created_at=spec.created_at,
+            )
+            for spec in specs
+        ]
+    )
 
 
 # ---- 执行引擎 ----

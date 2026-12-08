@@ -1,7 +1,8 @@
-import { GraduationCap, Loader2, Play, Sparkles } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { GraduationCap, Loader2, Network, Play, Sparkles } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useOutletContext } from 'react-router-dom'
 
+import { ApiError } from '@/api/client'
 import { generateQuiz, listQuizzes } from '@/api/quizzes'
 import { EmptyState } from '@/components/common/EmptyState'
 import { PageHeader } from '@/components/common/PageHeader'
@@ -9,6 +10,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useToast } from '@/components/ui/toast'
 import type { Project, QuizSummary } from '@/types'
 import { formatDate } from '@/utils/format'
 
@@ -18,10 +20,14 @@ const POLL_INTERVAL_MS = 3000
 export default function ProjectQuizzesPage() {
   const { project } = useOutletContext<{ project: Project }>()
   const navigate = useNavigate()
+  const toast = useToast()
   const [quizzes, setQuizzes] = useState<QuizSummary[]>([])
   const [loading, setLoading] = useState(true)
   const [starting, setStarting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // 区分「无概念」与「服务异常」：无概念时给出去提取概念的引导入口
+  const [noConcepts, setNoConcepts] = useState(false)
+  const prevProcessing = useRef(false)
 
   const refresh = useCallback(async () => {
     setError(null)
@@ -40,6 +46,15 @@ export default function ProjectQuizzesPage() {
 
   const hasProcessing = quizzes.some((quiz) => quiz.status === 'processing')
 
+  // 生成完成提示：由「生成中」转入「成功」时弹 Toast
+  useEffect(() => {
+    const wasProcessing = prevProcessing.current
+    prevProcessing.current = hasProcessing
+    if (wasProcessing && !hasProcessing && quizzes.some((quiz) => quiz.status === 'success')) {
+      toast.success('测验生成完成，可以开始答题了')
+    }
+  }, [hasProcessing, quizzes, toast])
+
   useEffect(() => {
     if (!hasProcessing) return
     const timer = window.setInterval(() => void refresh(), POLL_INTERVAL_MS)
@@ -49,11 +64,18 @@ export default function ProjectQuizzesPage() {
   const handleGenerate = async () => {
     setStarting(true)
     setError(null)
+    setNoConcepts(false)
     try {
       await generateQuiz(project.id)
       await refresh()
     } catch (err) {
-      setError(err instanceof Error ? err.message : '生成失败')
+      if (err instanceof ApiError && err.code === 400) {
+        // 400 = 项目还没有提取概念（后端校验返回），给出引导而非报错文案
+        setNoConcepts(true)
+        setError('项目还没有提取概念，无法生成测验')
+      } else {
+        setError(err instanceof Error ? err.message : '生成失败，请稍后重试')
+      }
     } finally {
       setStarting(false)
     }
@@ -88,7 +110,21 @@ export default function ProjectQuizzesPage() {
         </div>
       )}
 
-      {error && <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
+      {error && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3">
+          <p className="text-sm text-destructive">{error}</p>
+          {noConcepts && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => navigate(`/projects/${project.id}/knowledge`)}
+            >
+              <Network className="h-3.5 w-3.5" />
+              去提取概念
+            </Button>
+          )}
+        </div>
+      )}
 
       {loading ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

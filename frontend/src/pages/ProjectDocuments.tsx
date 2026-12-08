@@ -1,16 +1,19 @@
 import { AlertCircle, CheckCircle2, Clock, FileText, Loader2 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 
-import { getDocumentSections, uploadDocument } from '@/api/documents'
+import { mergeSections, getDocumentSections, uploadDocument } from '@/api/documents'
 import { EmptyState } from '@/components/common/EmptyState'
 import { ErrorState } from '@/components/common/ErrorState'
 import { PageHeader } from '@/components/common/PageHeader'
 import { DocumentReader } from '@/components/documents/DocumentReader'
 import { DocumentUploader } from '@/components/documents/DocumentUploader'
+import { SectionEditor } from '@/components/documents/SectionEditor'
 import { Badge } from '@/components/ui/badge'
+import { ConfirmModal } from '@/components/ui/ConfirmModal'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useDocuments } from '@/hooks/useDocuments'
+import { useToast } from '@/components/ui/toast'
 import { cn } from '@/lib/utils'
 import type { DocumentSection, DocumentStatus, PaperDocument, Project } from '@/types'
 import { formatDate } from '@/utils/format'
@@ -113,7 +116,42 @@ export default function ProjectDocumentsPage() {
   const [uploadProgress, setUploadProgress] = useState(0)
   const [uploadError, setUploadError] = useState<string | null>(null)
 
+  // 章节编辑：编辑器 / 右键菜单 / 合并确认
+  const toast = useToast()
+  const [editorOpen, setEditorOpen] = useState(false)
+  const [editorSection, setEditorSection] = useState<DocumentSection | null>(null)
+  const [contextMenu, setContextMenu] = useState<{
+    x: number
+    y: number
+    section: DocumentSection
+    hasNext: boolean
+  } | null>(null)
+  const [mergeTarget, setMergeTarget] = useState<DocumentSection | null>(null)
+
   const selected = documents.find((doc) => doc.id === selectedId) ?? null
+
+  const reloadSections = useCallback(async (documentId: number) => {
+    try {
+      setSections(await getDocumentSections(documentId))
+    } catch {
+      /* 保持现状 */
+    }
+  }, [])
+
+  const handleMerge = async () => {
+    if (!selected || !mergeTarget) return
+    const index = sections.findIndex((s) => s.id === mergeTarget.id)
+    const next = index >= 0 && index < sections.length - 1 ? sections[index + 1] : null
+    if (!next) return
+    try {
+      await mergeSections(selected.id, mergeTarget.id, next.id)
+      toast.success('章节已合并')
+      setMergeTarget(null)
+      void reloadSections(selected.id)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '合并失败')
+    }
+  }
 
   // 默认选中第一个解析成功的文档
   useEffect(() => {
@@ -214,7 +252,21 @@ export default function ProjectDocumentsPage() {
                   onRetry={() => setSectionsReload((n) => n + 1)}
                 />
               ) : (
-                <DocumentReader sections={sections} />
+                <DocumentReader
+                  sections={sections}
+                  onEditSection={(section) => {
+                    setEditorSection(section)
+                    setEditorOpen(true)
+                  }}
+                  onSectionContextMenu={(section, position) => {
+                    const index = sections.findIndex((s) => s.id === section.id)
+                    setContextMenu({
+                      ...position,
+                      section,
+                      hasNext: index >= 0 && index < sections.length - 1,
+                    })
+                  }}
+                />
               )
             ) : selected.status === 'failed' ? (
               <ErrorState message={selected.error_message ?? '解析失败，请确认 PDF 为文本版'} />
@@ -228,6 +280,69 @@ export default function ProjectDocumentsPage() {
             ))}
         </div>
       )}
+
+      {/* 章节编辑器 */}
+      <SectionEditor
+        open={editorOpen}
+        onClose={() => setEditorOpen(false)}
+        onSaved={() => {
+          if (selected) void reloadSections(selected.id)
+        }}
+        documentId={selected?.id ?? 0}
+        section={editorSection}
+      />
+
+      {/* 目录右键菜单 */}
+      {contextMenu && (
+        <>
+          <div className="fixed inset-0 z-40" onClick={() => setContextMenu(null)} />
+          <div
+            className="fixed z-50 w-44 overflow-hidden rounded-md border bg-popover py-1 shadow-md"
+            style={{ left: contextMenu.x, top: contextMenu.y }}
+          >
+            <button
+              className="block w-full px-3 py-2 text-left text-sm transition-colors hover:bg-accent"
+              onClick={() => {
+                setEditorSection(contextMenu.section)
+                setEditorOpen(true)
+                setContextMenu(null)
+              }}
+            >
+              编辑章节
+            </button>
+            <button
+              className="block w-full px-3 py-2 text-left text-sm transition-colors hover:bg-accent"
+              onClick={() => {
+                setEditorSection(contextMenu.section)
+                setEditorOpen(true)
+                setContextMenu(null)
+              }}
+            >
+              拆分章节
+            </button>
+            <button
+              disabled={!contextMenu.hasNext}
+              className="block w-full px-3 py-2 text-left text-sm transition-colors hover:bg-accent disabled:opacity-40"
+              onClick={() => {
+                setMergeTarget(contextMenu.section)
+                setContextMenu(null)
+              }}
+            >
+              与下一节合并
+            </button>
+          </div>
+        </>
+      )}
+
+      {/* 合并确认 */}
+      <ConfirmModal
+        open={mergeTarget !== null}
+        onClose={() => setMergeTarget(null)}
+        title="合并章节"
+        description={`确定将「${mergeTarget?.title ?? ''}」与其后一节合并？后一节的内容会并入本节，此操作不可撤销。`}
+        confirmText="确认合并"
+        onConfirm={() => void handleMerge()}
+      />
     </div>
   )
 }

@@ -23,8 +23,7 @@
     "noUncheckedSideEffectImports": true,
     "verbatimModuleSyntax": true,
 
-    /* Path alias: @ -> src */
-    "baseUrl": ".",
+    /* Path alias: @ -> src（TS 4.1+ 的 paths 无需 baseUrl，相对 tsconfig 所在目录解析） */
     "paths": {
       "@/*": ["./src/*"]
     }

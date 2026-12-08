@@ -109,3 +109,37 @@ class QuizProgress(BaseModel):
     to_review: list[KnowledgePointStat] = Field(default_factory=list)  # 最近一次提交出错的点
     total_attempts: int = 0
     average_score: float = 0.0
+
+
+class QuestionCreate(BaseModel):
+    """手动新增题目（支持全部题型）。"""
+
+    question_type: str = Field(..., pattern="^(single_choice|multiple_choice|true_false|fill_blank|param_prediction)$")
+    content: str = Field(..., min_length=1, max_length=2000)
+    options: list[str] | None = None
+    answer: str = Field(..., min_length=1, max_length=1000)
+    explanation: str | None = Field(default=None, max_length=2000)
+    concept_id: int | None = None
+    experiment_id: int | None = None
+    source_quote: str | None = Field(default=None, max_length=1000)
+    page_num: int | None = Field(default=None, ge=1)
+
+
+class QuestionUpdate(BaseModel):
+    """手动修订题目（仅更新传入字段）。"""
+
+    question_type: str | None = Field(default=None, pattern="^(single_choice|multiple_choice|true_false|fill_blank|param_prediction)$")
+    content: str | None = Field(default=None, min_length=1, max_length=2000)
+    options: list[str] | None = None
+    answer: str | None = Field(default=None, min_length=1, max_length=1000)
+    explanation: str | None = Field(default=None, max_length=2000)
+    concept_id: int | None = None
+    experiment_id: int | None = None
+    source_quote: str | None = Field(default=None, max_length=1000)
+    page_num: int | None = Field(default=None, ge=1)
+
+
+class QuestionReorder(BaseModel):
+    """题目排序：按给定顺序设置 sort_order。"""
+
+    question_ids: list[int] = Field(..., min_length=1)

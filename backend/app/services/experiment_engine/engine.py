@@ -17,6 +17,13 @@ import threading
 from pathlib import Path
 from typing import Any
 
+from app.services.experiment_engine.params import (
+    ParamError,
+    coerce_input,
+    coerce_param,
+    coerce_state_value,
+)
+
 BACKEND_DIR = Path(__file__).resolve().parents[3]
 EXECUTION_TIMEOUT_SECONDS = 10
 DEFAULT_MAX_PASSES = 500
@@ -33,15 +40,44 @@ class _Session:
     def __init__(self, experiment_id: int, ues: dict[str, Any]):
         self.experiment_id = experiment_id
         self.ues = ues
-        self.params: dict[str, Any] = {
-            p["name"]: p.get("default") for p in ues.get("parameters", [])
+        # 参数/输入定义表（名称 → 规格），供参数解析层做类型与范围校验
+        self.param_specs: dict[str, dict] = {
+            p["name"]: p for p in ues.get("parameters", [])
         }
-        self.inputs: dict[str, Any] = {
-            i["name"]: i.get("default") for i in ues.get("inputs", [])
+        self.input_specs: dict[str, dict] = {
+            i["name"]: i for i in ues.get("inputs", [])
         }
-        self.initial_state: dict[str, Any] = {
-            s["name"]: s.get("initial_value") for s in ues.get("state", [])
-        }
+        # 初始值同样走参数解析层：类型转换 + JSON 字符串数组自动解析 + 范围截断。
+        # 非法默认值保留原样（由运行时错误分类机制给出友好提示，避免初始化即崩）。
+        self.params: dict[str, Any] = {}
+        for name, spec in self.param_specs.items():
+            try:
+                value, _warning = coerce_param(name, spec.get("default"), spec)
+            except ParamError:
+                value = spec.get("default")
+            self.params[name] = value
+
+        self.inputs: dict[str, Any] = {}
+        for name, spec in self.input_specs.items():
+            try:
+                value, warning = coerce_input(name, spec.get("default"), spec)
+            except ParamError:
+                value = spec.get("default")
+            self.inputs[name] = value
+
+        self.initial_state: dict[str, Any] = {}
+        for s in ues.get("state", []):
+            name, current = s["name"], s.get("initial_value")
+            value = current
+            # 列表/字典型状态：JSON 字符串自动解析（AI 常把初始数组存成字符串）
+            if isinstance(value, str):
+                stripped = value.strip()
+                if stripped.startswith(("[", "{")):
+                    try:
+                        value = json.loads(stripped)
+                    except (json.JSONDecodeError, TypeError):
+                        value = current
+            self.initial_state[name] = value
         self.state_names = list(self.initial_state)
         self.vars: dict[str, Any] = {}
         self.status = "idle"
@@ -49,6 +85,8 @@ class _Session:
         self.converged = False
         self.log: list[str] = []
         self.error: str | None = None
+        self.error_type: str | None = None
+        self.error_step: str | None = None
         self._pause_flag = Path(tempfile.gettempdir()) / f"cf_exp_{experiment_id}.pause"
         self.reset()
 
@@ -62,21 +100,48 @@ class _Session:
         self.converged = False
         self.log = []
         self.error = None
+        self.error_type = None
+        self.error_step = None
 
     def update_params(self, values: dict[str, Any]) -> None:
-        """更新参数/输入/状态初始值，然后重置并自动运行。"""
-        param_names = {p["name"] for p in self.ues.get("parameters", [])}
-        input_names = {i["name"] for i in self.ues.get("inputs", [])}
+        """更新参数/输入/状态初始值，然后重置并自动运行。
+
+        所有值经 params.coerce_* 统一处理：类型转换、空值校验、范围校验；
+        非法值抛 EngineError（友好中文提示），越界值截断并写入执行日志。
+        """
+        warnings: list[str] = []
         for name, value in values.items():
-            if name in param_names:
-                self.params[name] = value
-            elif name in input_names:
-                self.inputs[name] = value
+            if name in self.param_specs:
+                try:
+                    normalized, warning = coerce_param(name, value, self.param_specs[name])
+                except ParamError as exc:
+                    raise EngineError(f"参数非法：{exc}") from exc
+                self.params[name] = normalized
+                if warning:
+                    warnings.append(warning)
+            elif name in self.input_specs:
+                try:
+                    normalized, warning = coerce_input(name, value, self.input_specs[name])
+                except ParamError as exc:
+                    raise EngineError(f"参数非法：{exc}") from exc
+                self.inputs[name] = normalized
+                if warning:
+                    warnings.append(warning)
             elif name in self.state_names:
-                self.initial_state[name] = value
+                try:
+                    normalized, warning = coerce_state_value(
+                        name, value, self.initial_state[name]
+                    )
+                except ParamError as exc:
+                    raise EngineError(f"参数非法：{exc}") from exc
+                self.initial_state[name] = normalized
+                if warning:
+                    warnings.append(warning)
             else:
                 raise EngineError(f"未定义的变量：{name}（只允许参数、输入或状态变量）")
         self.reset()
+        if warnings:
+            self.log.extend(warnings)
         self.execute("run")
 
     def set_paused(self) -> None:
@@ -87,7 +152,10 @@ class _Session:
     # ---- 执行 ----
 
     def execute(self, mode: str) -> dict[str, Any]:
-        steps = [{"code": s.get("logic", "")} for s in self.ues.get("computation", [])]
+        steps = [
+            {"id": s.get("id", ""), "name": s.get("name", ""), "code": s.get("logic", "")}
+            for s in self.ues.get("computation", [])
+        ]
         if not steps:
             raise EngineError("UES 中没有定义 computation 计算步骤")
 
@@ -112,12 +180,17 @@ class _Session:
             )
         except subprocess.TimeoutExpired:
             self.status = "error"
-            self.error = f"运行超过 {EXECUTION_TIMEOUT_SECONDS} 秒，已强制终止"
+            self.error_type = "timeout_error"
+            self.error = (
+                f"运行超过 {EXECUTION_TIMEOUT_SECONDS} 秒，已强制终止。"
+                "可能原因：计算逻辑存在死循环，或迭代次数设置过大。"
+            )
             return self._result()
 
         if completed.returncode != 0:
             stderr = completed.stderr.decode("utf-8", errors="replace").strip()
             self.status = "error"
+            self.error_type = "engine_error"
             self.error = f"计算进程异常退出：{stderr[-300:] or '未知错误'}"
             return self._result()
 
@@ -125,6 +198,7 @@ class _Session:
             result = json.loads(completed.stdout.decode("utf-8"))
         except json.JSONDecodeError as exc:
             self.status = "error"
+            self.error_type = "engine_error"
             self.error = f"计算进程返回了非法结果：{exc}"
             return self._result()
 
@@ -133,6 +207,8 @@ class _Session:
         self.converged = bool(result.get("converged"))
         self.iteration = int(self.vars.get("iteration", 0) or 0)
         self.error = result.get("error")
+        self.error_type = result.get("error_type")
+        self.error_step = result.get("error_step")
         worker_status = result.get("status", "done")
         self.status = {
             "done": "done",
@@ -167,6 +243,8 @@ class _Session:
             "log": self.log,
             "loss_exploded": abs(float(self.vars.get("loss", 0) or 0)) > 1e6,
             "error": self.error,
+            "error_type": self.error_type,
+            "error_step": self.error_step,
         }
 
 

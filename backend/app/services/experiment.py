@@ -1,5 +1,6 @@
 """实验业务逻辑：后台生成、确认创建、验证、查询。"""
 
+from datetime import datetime, timezone
 from pathlib import Path
 
 from sqlalchemy import delete, select
@@ -95,7 +96,7 @@ def get_processing_generation(db: Session, document_id: int) -> ExperimentGenera
 def create_experiment_from_ues(
     db: Session, project_id: int, ues: dict
 ) -> tuple[Experiment, ExperimentSpec]:
-    """由 UES 文档创建实验与首个配置版本。"""
+    """由 UES 文档创建实验与首个配置版本（source=ai）。"""
     experiment = Experiment(
         project_id=project_id,
         name=ues["metadata"]["name"],
@@ -105,7 +106,12 @@ def create_experiment_from_ues(
     db.add(experiment)
     db.flush()
     spec = ExperimentSpec(
-        experiment_id=experiment.id, spec_json=ues, version=1
+        experiment_id=experiment.id,
+        spec_json=ues,
+        version=1,
+        source="ai",
+        note="AI 生成",
+        created_at=datetime.now(timezone.utc).replace(tzinfo=None),
     )
     db.add(spec)
     db.commit()
@@ -249,6 +255,26 @@ def compare_runs(db: Session, run_a: ExperimentRun, run_b: ExperimentRun) -> dic
     }
 
 
+def save_manual_spec(
+    db: Session, experiment_id: int, ues: dict, note: str
+) -> ExperimentSpec:
+    """保存手动修改后的配置为新版本（source=manual + 修订说明 + 时间）。"""
+    latest = get_latest_spec(db, experiment_id)
+    new_spec = ExperimentSpec(
+        experiment_id=experiment_id,
+        spec_json=ues,
+        version=(latest.version + 1) if latest else 1,
+        source="manual",
+        note=note[:500],
+        created_at=datetime.now(timezone.utc).replace(tzinfo=None),
+    )
+    db.add(new_spec)
+    db.commit()
+    db.refresh(new_spec)
+    drop_session(experiment_id)
+    return new_spec
+
+
 def save_current_params(
     db: Session, experiment_id: int, current_params: dict
 ) -> ExperimentSpec:
@@ -261,7 +287,12 @@ def save_current_params(
         if param["name"] in current_params:
             param["default"] = current_params[param["name"]]
     new_spec = ExperimentSpec(
-        experiment_id=experiment_id, spec_json=ues, version=spec.version + 1
+        experiment_id=experiment_id,
+        spec_json=ues,
+        version=spec.version + 1,
+        source="manual",
+        note="保存当前运行参数",
+        created_at=datetime.now(timezone.utc).replace(tzinfo=None),
     )
     db.add(new_spec)
     db.commit()

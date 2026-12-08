@@ -98,6 +98,25 @@ UES_SYSTEM_PROMPT = (
 )
 
 
+def _smoke_test_ues(ues: dict[str, Any]) -> str | None:
+    """运行时冒烟测试：用默认值实际跑一遍计算流水线。
+
+    防止「结构合法但一运行就崩」的 UES 入库（AI 常生成下标越界、
+    字符串当数组等逻辑错误）。返回错误描述或 None。
+    """
+    try:
+        from app.services.experiment_engine.engine import _Session, drop_session
+
+        session = _Session(-1, ues)
+        result = session.execute("run")
+        drop_session(-1)
+        if result.get("error"):
+            return f"{result.get('error_type') or 'error'}: {result['error'][:300]}"
+        return None
+    except Exception as exc:  # noqa: BLE001
+        return f"冒烟测试异常：{type(exc).__name__}: {exc}"
+
+
 def _format_validation_errors(exc: ValidationError) -> str:
     lines = []
     for error in exc.errors()[:20]:
@@ -163,6 +182,19 @@ def _post_process(
         if isinstance(i, dict) and i.get("target") in known
     ]
 
+    # visualization 绑定修复：剔除引用未定义变量的绑定（可绑定域含步骤输出）
+    bindable = known | {
+        out
+        for step in ues.get("computation", [])
+        if isinstance(step, dict)
+        for out in (step.get("outputs") or [])
+    }
+    for viz in ues.get("visualization", []):
+        if isinstance(viz, dict) and isinstance(viz.get("bindings"), dict):
+            viz["bindings"] = {
+                role: var for role, var in viz["bindings"].items() if var in bindable
+            }
+
     # 字段兜底（Schema 要求全部存在）
     for key in ("inputs", "parameters", "computation", "state", "visualization",
                 "interactions", "outputs", "assumptions", "tests"):
@@ -182,11 +214,15 @@ def _validate_and_repair(
     analysis_report: dict[str, Any] | None,
     design: dict[str, Any] | None,
 ) -> dict[str, Any]:
-    """校验 UES；失败时携带错误信息重试一次（重新让 AI 修正）。"""
-    ues = _post_process(ues, sections, page_map, document_name, analysis_report)
+    """校验 UES；失败时携带错误信息重试一次（重新让 AI 修正）。
+
+    两类可重试失败：Pydantic 校验错误、证据无法溯源（AI 引用漂移，
+    常见于中文 PDF 的空格/全角标点差异）。
+    """
     for attempt in range(2):
         try:
-            validated = UESDocument.model_validate(ues)
+            processed = _post_process(ues, sections, page_map, document_name, analysis_report)
+            validated = UESDocument.model_validate(processed)
             # 计算逻辑语法/白名单预检：不合格直接禁用该步骤（运行时正确性由验证中心兜底）
             for step in validated.computation:
                 try:
@@ -194,17 +230,28 @@ def _validate_and_repair(
                 except SandboxError:
                     step.logic = "pass"
                     step.description = (step.description or "") + "（原逻辑未通过沙箱校验，已禁用）"
+            # 运行时冒烟测试：默认值跑一遍流水线，失败则进入重试修正
+            smoke_error = _smoke_test_ues(validated.model_dump())
+            if smoke_error:
+                raise ExtractionError(f"UES 运行时冒烟测试失败（实验无法执行）：{smoke_error}")
             return validated.model_dump()
-        except ValidationError as exc:
-            errors = _format_validation_errors(exc)
+        except (ValidationError, ExtractionError) as exc:
+            errors = (
+                _format_validation_errors(exc)
+                if isinstance(exc, ValidationError)
+                else str(exc)
+            )
             if attempt == 0:
                 retry_prompt = (
-                    "你上次输出的 UES 未通过 Schema 校验，请修正后重新输出完整 JSON。\n"
+                    "你上次输出的 UES 未通过校验，请修正后重新输出完整 JSON。\n"
                     f"校验错误：\n{errors}\n\n"
+                    "特别注意：evidence 中的 quote 必须【逐字】复制自论文原文"
+                    "（保持原文的空格与标点，禁止改写、翻译或增删文字），"
+                    "且每一条都必须能在原文中找到；无法逐字引用的内容不要放进 evidence。\n\n"
                     f"原输出：\n{json.dumps(ues, ensure_ascii=False)[:8000]}"
                 )
                 raw = deepseek.chat_json(UES_SYSTEM_PROMPT, retry_prompt)
-                ues = _post_process(parse_ai_result(raw), sections, page_map, document_name, analysis_report)
+                ues = parse_ai_result(raw)
             else:
                 raise ExtractionError(f"UES 校验失败（已重试一次）：{errors}") from exc
     raise ExtractionError("UES 校验失败")
@@ -238,11 +285,29 @@ def generate_ues(
         return "deepseek", None, design, ues
     except Exception as exc:  # noqa: BLE001
         note = f"DeepSeek 生成失败，已降级为最小可运行实验：{exc}"
-        return "fallback", note, {}, _fallback_ues(document_name)
+        return "fallback", note, {}, _fallback_ues(document_name, sections)
 
 
-def _fallback_ues(document_name: str) -> dict[str, Any]:
-    """降级：最小可运行 UES（明确标注为 AI 推断）。"""
+def _fallback_ues(document_name: str, sections: list) -> dict[str, Any]:
+    """降级：最小可运行 UES（明确标注为 AI 推断）。
+
+    evidence 从论文真实章节内容取首句（逐字），保证通过 Schema 校验。
+    """
+    evidence: list[dict] = []
+    for section in sections or []:
+        first_line = next(
+            (line.strip() for line in section.content.splitlines() if line.strip()), ""
+        )
+        if first_line:
+            evidence.append(
+                {"quote": first_line[:300], "page_num": section.page_num, "source": section.title}
+            )
+            break
+    if not evidence:
+        # 极端兜底（章节无内容）：仍必须满足 evidence ≥ 1 的 Schema 约束
+        evidence.append(
+            {"quote": f"《{document_name}》上传文档（降级生成的占位依据）", "page_num": 1, "source": None}
+        )
     return UESDocument.model_validate(
         {
             "version": UES_VERSION,
@@ -259,7 +324,7 @@ def _fallback_ues(document_name: str) -> dict[str, Any]:
                 "hypotheses": [],
                 "success_criteria": ["引擎能够完成单步与连续运行"],
             },
-            "evidence": [],
+            "evidence": evidence,
             "inputs": [],
             "parameters": [
                 {"name": "max_iterations", "param_type": "int", "default": 3, "min": 1, "max": 10, "step": 1,

@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse
 from app.api.v1.router import api_router
 from app.config.settings import settings
 from app.models.database import create_db_and_tables
-from app.services.document import recover_interrupted_documents
+from app.services.task_recovery import recover_interrupted_tasks
 from app.services.user import ensure_demo_user
 
 
@@ -25,7 +25,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     """
     Path(settings.UPLOAD_DIR).mkdir(parents=True, exist_ok=True)
     create_db_and_tables()
-    recover_interrupted_documents()
+    recover_interrupted_tasks()
     ensure_demo_user()
     yield
 

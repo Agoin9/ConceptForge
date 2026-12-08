@@ -65,7 +65,7 @@ export default function HomePage() {
   return (
     <div className="space-y-10">
       {/* Hero：产品介绍 */}
-      <section className="rounded-2xl border bg-gradient-to-br from-primary/10 via-background to-background px-6 py-12 text-center md:px-12 md:py-16">
+      <section className="rounded-2xl border bg-linear-to-br from-primary/10 via-background to-background px-6 py-12 text-center md:px-12 md:py-16">
         <p className="mx-auto mb-4 inline-flex items-center gap-1.5 rounded-full border bg-background/80 px-3 py-1 text-xs font-medium text-primary">
           <Sparkles className="h-3 w-3" />
           学术论文 × 交互式实验
@@ -82,9 +82,13 @@ export default function HomePage() {
             <Plus className="h-4 w-4" />
             新建项目
           </Button>
-          <Button size="lg" variant="outline" onClick={() => navigate('/projects')}>
+          <Button size="lg" variant="outline" onClick={() => navigate('/parse')}>
             <FileText className="h-4 w-4" />
             上传论文
+          </Button>
+          <Button size="lg" variant="outline" onClick={() => navigate('/generate')}>
+            <Sparkles className="h-4 w-4" />
+            生成实验
           </Button>
           <Link
             to="/projects"
@@ -94,6 +98,30 @@ export default function HomePage() {
             <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </div>
+      </section>
+
+      {/* 快捷入口 */}
+      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {[
+          { to: '/library', label: '论文知识库', description: '检索全部论文与概念', icon: ScanSearch },
+          { to: '/graph', label: '研究知识图谱', description: '跨项目概念网络', icon: Network },
+          { to: '/records', label: '实验记录', description: '全部运行记录与回放', icon: FolderKanban },
+          { to: '/report', label: '科研报告', description: '基于真实数据的可追溯报告', icon: Presentation },
+        ].map((entry) => (
+          <Link
+            key={entry.to}
+            to={entry.to}
+            className="group flex items-center gap-3 rounded-xl border bg-card p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md"
+          >
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+              <entry.icon className="h-5 w-5" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-sm font-medium">{entry.label}</p>
+              <p className="truncate text-xs text-muted-foreground">{entry.description}</p>
+            </div>
+          </Link>
+        ))}
       </section>
 
       {/* 核心价值 */}

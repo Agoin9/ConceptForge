@@ -1,8 +1,9 @@
 """概念模型。"""
 
+from datetime import datetime
 from typing import TYPE_CHECKING, Optional
 
-from sqlalchemy import ForeignKey, String, Text
+from sqlalchemy import DateTime, ForeignKey, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base
@@ -13,7 +14,11 @@ if TYPE_CHECKING:
 
 
 class Concept(Base):
-    """从论文中抽取的知识概念（所有 AI 提取内容均带原文依据）。"""
+    """知识概念（AI 提取 + 人工新增/修订）。
+
+    source_type: ai（AI 提取） / manual（人工新增或修订）
+    updated_at / updated_by: 人工修订记录（AI 提取的原始概念为 NULL）。
+    """
 
     __tablename__ = "concepts"
 
@@ -31,6 +36,9 @@ class Concept(Base):
     source_section_id: Mapped[int | None] = mapped_column(
         ForeignKey("document_sections.id", ondelete="SET NULL"), nullable=True
     )
+    source_type: Mapped[str] = mapped_column(String(20), nullable=False, default="ai")
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    updated_by: Mapped[str | None] = mapped_column(String(50), nullable=True)
 
     project: Mapped["Project"] = relationship(back_populates="concepts")
     source_section: Mapped[Optional["DocumentSection"]] = relationship(

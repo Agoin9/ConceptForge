@@ -40,7 +40,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       }}
     >
       {children}
-      <div className="pointer-events-none fixed bottom-6 right-6 z-[100] flex flex-col gap-2">
+      <div className="pointer-events-none fixed bottom-6 right-6 z-100 flex flex-col gap-2">
         {toasts.map((item) => (
           <div
             key={item.id}
@@ -53,7 +53,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             ) : (
               <Info className="h-4 w-4 shrink-0 text-primary" />
             )}
-            <span className="min-w-0 break-words">{item.message}</span>
+            <span className="min-w-0 wrap-break-word">{item.message}</span>
           </div>
         ))}
       </div>

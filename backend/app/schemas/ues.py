@@ -222,10 +222,19 @@ class OutputSpec(BaseModel):
 
 
 class AssumptionSpec(BaseModel):
-    """简化假设说明。"""
+    """简化假设说明。
+
+    source_type 三态区分实验条件的来源：
+    - paper：论文原文信息（有原文依据支撑）
+    - ai：AI 推断（AI 补全的实验条件，默认值，兼容旧数据）
+    - human：人为补充（用户手动添加的条件）
+    """
 
     statement: str = Field(..., min_length=1, max_length=2000, description="假设内容")
     impact: str | None = Field(default=None, max_length=2000, description="假设对结论的影响")
+    source_type: str = Field(
+        default="ai", pattern="^(paper|ai|human)$", description="来源：paper 论文原文 / ai AI推断 / human 人为补充"
+    )
 
 
 class TestCase(BaseModel):
@@ -290,6 +299,21 @@ class UESDocument(BaseModel):
                     f"interaction '{interaction.id}' 的 target '{interaction.target}'"
                     " 未在 parameters/state/inputs 中定义"
                 )
+
+        # 可视化数据绑定必须引用「参数/输入/状态/计算步骤输出」中真实存在的变量，
+        # 否则图表永远拿不到数据（AI 生成时常见的变量漂移问题）
+        bindable_names = known_names | {
+            output
+            for step in self.computation
+            for output in step.outputs
+        }
+        for viz in self.visualization:
+            for role, var in viz.bindings.items():
+                if var not in bindable_names:
+                    raise ValueError(
+                        f"visualization '{viz.id}' 的绑定 {role}->'{var}'"
+                        " 未在 parameters/inputs/state/computation outputs 中定义"
+                    )
         return self
 
 

@@ -6,9 +6,52 @@ export function listDocuments(projectId: number): Promise<PaperDocument[]> {
   return request<PaperDocument[]>(`/v1/projects/${projectId}/documents`)
 }
 
+/** 单个文档详情（状态轮询用） */
+export function getDocument(documentId: number): Promise<PaperDocument> {
+  return request<PaperDocument>(`/v1/documents/${documentId}`)
+}
+
 /** 文档章节列表（标题层级拆分结果） */
 export function getDocumentSections(documentId: number): Promise<DocumentSection[]> {
   return request<DocumentSection[]>(`/v1/documents/${documentId}/sections`)
+}
+
+// ===== 章节手动编辑 / 拆分 / 合并 =====
+
+/** 手动修订章节（标题/正文） */
+export function updateSection(
+  documentId: number,
+  sectionId: number,
+  payload: { title?: string; content?: string },
+): Promise<DocumentSection> {
+  return request<DocumentSection>(`/v1/documents/${documentId}/sections/${sectionId}`, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  })
+}
+
+/** 拆分章节（position 为字符位置） */
+export function splitSection(
+  documentId: number,
+  sectionId: number,
+  position: number,
+): Promise<DocumentSection[]> {
+  return request<DocumentSection[]>(`/v1/documents/${documentId}/sections/${sectionId}/split`, {
+    method: 'POST',
+    body: JSON.stringify({ position }),
+  })
+}
+
+/** 合并相邻章节（a 在前，b 在后） */
+export function mergeSections(
+  documentId: number,
+  sectionAId: number,
+  sectionBId: number,
+): Promise<DocumentSection> {
+  return request<DocumentSection>(`/v1/documents/${documentId}/sections/merge`, {
+    method: 'POST',
+    body: JSON.stringify({ section_a_id: sectionAId, section_b_id: sectionBId }),
+  })
 }
 
 /**

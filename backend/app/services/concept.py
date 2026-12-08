@@ -148,6 +148,9 @@ def list_concepts_with_section(db: Session, project_id: int) -> list[ConceptRead
             page_num=concept.page_num,
             source_section_id=concept.source_section_id,
             source_section_title=section_title,
+            source_type=concept.source_type,
+            updated_at=concept.updated_at,
+            updated_by=concept.updated_by,
         )
         for concept, section_title in rows
     ]

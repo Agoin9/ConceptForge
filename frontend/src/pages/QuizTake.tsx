@@ -1,17 +1,32 @@
-import { ArrowLeft, BookOpen, CheckCircle2, FlaskConical, Loader2, Send, XCircle } from 'lucide-react'
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowUp,
+  BookOpen,
+  CheckCircle2,
+  FlaskConical,
+  Loader2,
+  Pencil,
+  Plus,
+  Send,
+  Trash2,
+  XCircle,
+} from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useOutletContext, useParams } from 'react-router-dom'
 
-import { getQuiz, submitQuiz } from '@/api/quizzes'
+import { deleteQuestion, getQuiz, reorderQuestions, submitQuiz } from '@/api/quizzes'
+import { ConfirmModal } from '@/components/ui/ConfirmModal'
 import { ErrorState } from '@/components/common/ErrorState'
 import { PageHeader } from '@/components/common/PageHeader'
+import { QuestionEditor } from '@/components/quizzes/QuestionEditor'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useToast } from '@/components/ui/toast'
 import { cn } from '@/lib/utils'
 import type { Project, QuizDetail, QuizQuestion, QuizSubmitResult } from '@/types'
-import { useOutletContext } from 'react-router-dom'
 
 const TYPE_LABELS: Record<string, string> = {
   single_choice: '单选题',
@@ -27,12 +42,18 @@ export default function QuizTakePage() {
   const { quizId } = useParams()
   const id = Number(quizId)
   const navigate = useNavigate()
+  const toast = useToast()
   const [quiz, setQuiz] = useState<QuizDetail | null>(null)
   const [answers, setAnswers] = useState<Record<string, unknown>>({})
   const [result, setResult] = useState<QuizSubmitResult | null>(null)
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // 题目管理
+  const [managing, setManaging] = useState(false)
+  const [editorOpen, setEditorOpen] = useState(false)
+  const [editorInitial, setEditorInitial] = useState<QuizQuestion | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<QuizQuestion | null>(null)
 
   const refresh = useCallback(async () => {
     if (!Number.isInteger(id) || id <= 0) return
@@ -165,14 +186,93 @@ export default function QuizTakePage() {
         title={quiz.title}
         description={`共 ${quiz.questions.length} 题 · ${quiz.method === 'fallback' ? '降级生成' : 'AI 生成'}`}
         action={
-          <Link to={`/projects/${project.id}/quizzes`}>
-            <Button variant="outline">
-              <ArrowLeft className="h-4 w-4" />
-              返回
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={() => setManaging((prev) => !prev)}>
+              <Pencil className="h-4 w-4" />
+              {managing ? '退出管理' : '管理题目'}
             </Button>
-          </Link>
+            <Link to={`/projects/${project.id}/quizzes`}>
+              <Button variant="outline">
+                <ArrowLeft className="h-4 w-4" />
+                返回
+              </Button>
+            </Link>
+          </div>
         }
       />
+
+      {/* 题目管理模式 */}
+      {managing && (
+        <div className="space-y-2 rounded-xl border bg-card p-4">
+          <div className="flex items-center justify-between">
+            <p className="text-sm font-medium">题目管理（支持编辑 / 删除 / 排序）</p>
+            <Button
+              size="sm"
+              onClick={() => {
+                setEditorInitial(null)
+                setEditorOpen(true)
+              }}
+            >
+              <Plus className="h-3.5 w-3.5" />
+              手动加题
+            </Button>
+          </div>
+          {quiz.questions.map((question, index) => (
+            <div
+              key={question.id}
+              className="flex items-center gap-2 rounded-md border px-3 py-2 text-sm"
+            >
+              <Badge variant="secondary" className="shrink-0">
+                {TYPE_LABELS[question.question_type] ?? question.question_type}
+              </Badge>
+              <span className="min-w-0 flex-1 truncate">{question.content}</span>
+              <button
+                disabled={index === 0}
+                onClick={() => {
+                  const ids = quiz.questions.map((q) => q.id)
+                  const [item] = ids.splice(index, 1)
+                  ids.splice(index - 1, 0, item)
+                  void reorderQuestions(project.id, id, ids).then(() => void refresh())
+                }}
+                className="rounded p-1 text-muted-foreground transition-colors hover:bg-accent disabled:opacity-30"
+                title="上移"
+              >
+                <ArrowUp className="h-3.5 w-3.5" />
+              </button>
+              <button
+                disabled={index === quiz.questions.length - 1}
+                onClick={() => {
+                  const ids = quiz.questions.map((q) => q.id)
+                  const [item] = ids.splice(index, 1)
+                  ids.splice(index + 1, 0, item)
+                  void reorderQuestions(project.id, id, ids).then(() => void refresh())
+                }}
+                className="rounded p-1 text-muted-foreground transition-colors hover:bg-accent disabled:opacity-30"
+                title="下移"
+              >
+                <ArrowDown className="h-3.5 w-3.5" />
+              </button>
+              <button
+                onClick={() => {
+                  setEditorInitial(question)
+                  setEditorOpen(true)
+                }}
+                className="rounded p-1 text-muted-foreground transition-colors hover:text-primary"
+                title="编辑题目"
+              >
+                <Pencil className="h-3.5 w-3.5" />
+              </button>
+              <button
+                onClick={() => setDeleteTarget(question)}
+                className="rounded p-1 text-muted-foreground transition-colors hover:text-destructive"
+                title="删除题目"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
 
       <div className="space-y-4">
         {quiz.questions.map((question, index) => (
@@ -185,6 +285,32 @@ export default function QuizTakePage() {
           />
         ))}
       </div>
+
+      {/* 题目编辑器 */}
+      <QuestionEditor
+        open={editorOpen}
+        onClose={() => setEditorOpen(false)}
+        onSaved={() => void refresh()}
+        projectId={project.id}
+        quizId={id}
+        initial={editorInitial}
+      />
+
+      {/* 删除题目确认 */}
+      <ConfirmModal
+        open={deleteTarget !== null}
+        onClose={() => setDeleteTarget(null)}
+        title="删除题目"
+        description={`确定删除题目「${deleteTarget?.content.slice(0, 30) ?? ''}…」？此操作不可撤销。`}
+        onConfirm={() => {
+          if (!deleteTarget) return
+          void deleteQuestion(deleteTarget.id).then(() => {
+            toast.success('题目已删除')
+            setDeleteTarget(null)
+            void refresh()
+          })
+        }}
+      />
 
       {error && <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
 

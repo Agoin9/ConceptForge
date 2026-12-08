@@ -46,7 +46,13 @@ def run_generation_in_background(quiz_id: int) -> None:
                 .order_by(Experiment.id)
             ).all()
         )
-        method, questions = generate_questions(concepts, experiments)
+        method, note, questions = generate_questions(concepts, experiments)
+        if not questions:
+            # 概念存在但一道题都没生成出来（概念缺定义等）：
+            # 标记失败并给出友好提示，而不是生成一个空测验
+            raise ValueError(
+                "未能生成有效题目：概念缺少定义信息，请先在知识图谱页重新提取概念"
+            )
 
         db.execute(delete(Question).where(Question.quiz_id == quiz_id))
         for item in questions:
@@ -54,7 +60,8 @@ def run_generation_in_background(quiz_id: int) -> None:
         quiz = db.get(Quiz, quiz_id)
         quiz.status = "success"
         quiz.method = method
-        quiz.error_message = None
+        # 降级时把原因存下来，前端可展示
+        quiz.error_message = note
         db.commit()
     except Exception as exc:  # noqa: BLE001
         db.rollback()
